@@ -982,6 +982,23 @@ class DetailViewModel(
         playEpisode(series, next.seasonNumber, next.episode)
     }
 
+    fun playPreviousEpisode() {
+        val state = _uiState.value
+        val series = state.series ?: return
+        val playing = state.playingEpisode ?: return
+        val index = state.episodes.indexOfFirst { it.id == playing.id }
+        if (index <= 0) return
+        val previous = state.episodes[index - 1]
+        val seasonNumber = state.playingSeasonNumber
+            ?: state.selectedSeason?.seasonNumber ?: 1
+        _uiState.value = state.copy(
+            selectedEpisode = previous,
+            playingEpisode = previous,
+            playingSeasonNumber = seasonNumber
+        )
+        playEpisode(series, seasonNumber, previous)
+    }
+
     private var sessionQueryOverride: SubdlQuery? = null
     private var subdlSearchJob: Job? = null
 

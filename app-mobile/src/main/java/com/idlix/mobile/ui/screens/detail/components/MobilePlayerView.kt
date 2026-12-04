@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -43,11 +44,14 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -75,7 +79,9 @@ import com.idlix.data.model.ResolvedPlayback
 import com.idlix.data.model.SubtitleTrack
 import com.idlix.data.local.PlayerAppearanceStore
 import com.idlix.data.local.PlayerSettingsStore
+import com.idlix.data.model.EpisodeItem
 import com.idlix.data.player.PlaybackSpeed
+import com.idlix.data.player.UpNextQueue
 import com.idlix.data.player.VideoInfo
 import com.idlix.player.ui.SubtitleOverlay
 import com.idlix.player.ui.rememberPlayerCues
@@ -219,6 +225,11 @@ fun MobilePlayerView(
     onLockChange: (Boolean) -> Unit = {},
     onBackClick: () -> Unit,
     onPlayNextEpisode: () -> Unit,
+    onPlayPreviousEpisode: () -> Unit = {},
+    hasPreviousEpisode: Boolean = false,
+    upNextEpisodes: List<EpisodeItem> = emptyList(),
+    playingSeasonNumber: Int? = null,
+    onPlayEpisode: (EpisodeItem) -> Unit = {},
     onDismissNextEpisode: () -> Unit,
     onRetryPlayback: () -> Unit,
     onSaveProgress: (currentPosMs: Long, durationMs: Long) -> Unit,
@@ -231,6 +242,8 @@ fun MobilePlayerView(
     val playbackSpeed by PlayerSettingsStore.playbackSpeed.collectAsState()
     val qualityHeight by PlayerSettingsStore.qualityHeight.collectAsState()
     val audioLanguage by PlayerSettingsStore.audioLanguage.collectAsState()
+    val autoHideDelayMs by PlayerSettingsStore.autoHideDelayMs.collectAsState()
+    val doubleTapIntervalSec by PlayerSettingsStore.doubleTapIntervalSec.collectAsState()
     val backgroundPlayEnabled by PlayerSettingsStore.backgroundPlayEnabled.collectAsState()
     val pipButtonEnabled by PlayerSettingsStore.pipButtonEnabled.collectAsState()
     val matchRefreshRate by PlayerSettingsStore.matchRefreshRate.collectAsState()
@@ -250,6 +263,10 @@ fun MobilePlayerView(
     var volumeIndicator by remember { mutableStateOf<Float?>(null) }
     var doubleTapSeekFeedback by remember { mutableStateOf<Int?>(null) }
     var aspectMode by remember { mutableStateOf(PlayerAspectMode.ORIGINAL) }
+    var zoomScale by remember { mutableFloatStateOf(1f) }
+    var zoomOffset by remember { mutableStateOf(Offset.Zero) }
+    var isPinching by remember { mutableStateOf(false) }
+    var seekPreviewMs by remember { mutableStateOf<Long?>(null) }
 
     var userInteractionCount by remember { mutableIntStateOf(0) }
     var activePlayer by remember { mutableStateOf<ExoPlayer?>(null) }
@@ -273,10 +290,9 @@ fun MobilePlayerView(
 
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
 
-    // Auto-hide controls after 5 seconds of inactivity
-    LaunchedEffect(showControls, isPlaying, userInteractionCount) {
+    LaunchedEffect(showControls, isPlaying, userInteractionCount, autoHideDelayMs) {
         if (showControls && isPlaying) {
-            delay(5000)
+            delay(autoHideDelayMs.toLong())
             showControls = false
         }
     }
@@ -546,14 +562,22 @@ fun MobilePlayerView(
                 }
             }
 
+            val handleEnded = rememberUpdatedState {
+                if (nextEpisode != null && !isNextEpisodeDismissed) {
+                    onPlayNextEpisode()
+                }
+            }
+
             DisposableEffect(exoPlayer) {
                 val listener = object : Player.Listener {
                     override fun onPlaybackStateChanged(playbackState: Int) {
                         if (playbackState == Player.STATE_ENDED) {
-                            if (nextEpisode != null && !isNextEpisodeDismissed) {
-                                onPlayNextEpisode()
-                            }
+                            handleEnded.value()
                         }
+                    }
+
+                    override fun onTracksChanged(tracks: Tracks) {
+                        playerTracks = tracks
                     }
                 }
                 exoPlayer.addListener(listener)
@@ -626,7 +650,14 @@ fun MobilePlayerView(
                         lastRefreshRateKey = null
                     }
                 },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = zoomScale
+                        scaleY = zoomScale
+                        translationX = zoomOffset.x
+                        translationY = zoomOffset.y
+                    }
             )
 
             // Custom Subtitle Overlay with free positioning & user appearance
@@ -641,23 +672,84 @@ fun MobilePlayerView(
             // Touch Gestures Layer (Single tap, Double tap seek, Vertical Drag for Brightness & Volume)
             if (!isInPipMode) {
                 var dragStartX by remember { mutableFloatStateOf(0f) }
+                var volumeAccumPx by remember { mutableFloatStateOf(0f) }
                 var hideHudJob by remember { mutableStateOf<Job?>(null) }
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .pointerInput(Unit) {
+                        .pointerInput(isLocked) {
                             detectTapGestures(
                                 onTap = {
-                                    showControls = !showControls
+                                    if (isLocked) {
+                                        showControls = true
+                                    } else {
+                                        showControls = !showControls
+                                    }
                                     userInteractionCount++
                                 },
+                                onPress = { offset ->
+                                    if (isLocked) return@detectTapGestures
+                                    val holdJob = scope.launch {
+                                        delay(450)
+                                        if (isPinching) return@launch
+                                        val width = size.width.toFloat()
+                                        if (offset.x in width / 3f..width * 2f / 3f) {
+                                            return@launch
+                                        }
+                                        val isRight = offset.x >= width / 2f
+                                        var tick = 0
+                                        var target = exoPlayer.currentPosition
+                                        while (true) {
+                                            if (isPinching) break
+                                            val stepMs = (2_000L + tick * 1_000L)
+                                                .coerceAtMost(10_000L)
+                                            target = (target + if (isRight) stepMs else -stepMs)
+                                                .coerceIn(
+                                                    0L,
+                                                    exoPlayer.duration.coerceAtLeast(0L)
+                                                )
+                                            exoPlayer.seekTo(target)
+                                            seekPreviewMs = target
+                                            userInteractionCount++
+                                            tick++
+                                            delay(250)
+                                        }
+                                    }
+                                    try {
+                                        awaitRelease()
+                                    } finally {
+                                        holdJob.cancel()
+                                        seekPreviewMs = null
+                                    }
+                                },
                                 onDoubleTap = { offset ->
-                                    val isRight = offset.x >= size.width / 2
-                                    val delta = if (isRight) 10_000L else -10_000L
+                                    if (isLocked) return@detectTapGestures
+                                    if (zoomScale > 1f) {
+                                        zoomScale = 1f
+                                        zoomOffset = Offset.Zero
+                                        userInteractionCount++
+                                        return@detectTapGestures
+                                    }
+                                    val width = size.width.toFloat()
+                                    if (offset.x in width / 3f..width * 2f / 3f) {
+                                        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                        userInteractionCount++
+                                        return@detectTapGestures
+                                    }
+                                    val isRight = offset.x >= width / 2f
+                                    val delta = if (isRight) {
+                                        doubleTapIntervalSec * 1_000L
+                                    } else {
+                                        -doubleTapIntervalSec * 1_000L
+                                    }
                                     val targetPos = (exoPlayer.currentPosition + delta).coerceIn(0L, exoPlayer.duration.coerceAtLeast(0L))
                                     exoPlayer.seekTo(targetPos)
-                                    doubleTapSeekFeedback = if (isRight) 10 else -10
+                                    doubleTapSeekFeedback = if (isRight) {
+                                        doubleTapIntervalSec
+                                    } else {
+                                        -doubleTapIntervalSec
+                                    }
                                     userInteractionCount++
                                     scope.launch {
                                         delay(800)
@@ -666,32 +758,40 @@ fun MobilePlayerView(
                                 }
                             )
                         }
-                        .pointerInput(Unit) {
+                        .pointerInput(isLocked) {
                             detectVerticalDragGestures(
                                 onDragStart = { offset ->
+                                    if (isLocked) return@detectVerticalDragGestures
                                     dragStartX = offset.x
+                                    volumeAccumPx = 0f
                                     userInteractionCount++
                                 },
                                 onVerticalDrag = { change, dragAmount ->
+                                    if (isLocked) return@detectVerticalDragGestures
                                     change.consume()
                                     val isRight = dragStartX >= size.width / 2
 
                                     if (isRight && audioManager != null) {
-                                        // Adjust Volume (Right)
                                         val maxVol = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                                        val currentVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                                        val deltaStep = if (dragAmount < 0) 1 else -1
-                                        val newVol = (currentVol + deltaStep).coerceIn(0, maxVol)
-                                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVol, 0)
-                                        volumeIndicator = newVol.toFloat() / maxVol.toFloat()
+                                        if (maxVol > 0) {
+                                            val pxPerStep = size.height / maxVol.toFloat()
+                                            volumeAccumPx += -dragAmount
+                                            val steps = (volumeAccumPx / pxPerStep).toInt()
+                                            if (steps != 0) {
+                                                volumeAccumPx -= steps * pxPerStep
+                                                val currentVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                                val newVol = (currentVol + steps).coerceIn(0, maxVol)
+                                                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVol, 0)
+                                                volumeIndicator = newVol.toFloat() / maxVol.toFloat()
+                                            }
+                                        }
                                     } else {
-                                        // Adjust Brightness (Left)
                                         val activity = context.findActivity()
                                         val window = activity?.window
                                         if (window != null) {
                                             val lp = window.attributes
                                             val currentBright = if (lp.screenBrightness < 0) 0.5f else lp.screenBrightness
-                                            val delta = -dragAmount / 350f
+                                            val delta = -dragAmount / size.height
                                             val newBright = (currentBright + delta).coerceIn(0.01f, 1f)
                                             lp.screenBrightness = newBright
                                             window.attributes = lp
@@ -707,6 +807,87 @@ fun MobilePlayerView(
                                     }
                                 }
                             )
+                        }
+                        .pointerInput(isLocked) {
+                            var swipeStartPosMs = 0L
+                            var swipeAccumDx = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = {
+                                    if (!isLocked) {
+                                        swipeStartPosMs = exoPlayer.currentPosition
+                                        swipeAccumDx = 0f
+                                    }
+                                },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    if (isLocked) return@detectHorizontalDragGestures
+                                    change.consume()
+                                    if (zoomScale > 1f) {
+                                        val maxOffset = (zoomScale - 1f) * 400f
+                                        zoomOffset = Offset(
+                                            (zoomOffset.x + dragAmount).coerceIn(-maxOffset, maxOffset),
+                                            zoomOffset.y
+                                        )
+                                        return@detectHorizontalDragGestures
+                                    }
+                                    swipeAccumDx += dragAmount
+                                    val width = size.width.toFloat()
+                                    val duration = exoPlayer.duration.coerceAtLeast(0L)
+                                    if (width > 0f && duration > 0L) {
+                                        seekPreviewMs = (swipeStartPosMs + swipeAccumDx / width * duration)
+                                            .toLong().coerceIn(0L, duration)
+                                    }
+                                    userInteractionCount++
+                                },
+                                onDragEnd = {
+                                    if (isLocked) return@detectHorizontalDragGestures
+                                    val target = seekPreviewMs
+                                    if (target != null && zoomScale <= 1f) {
+                                        exoPlayer.seekTo(target)
+                                    }
+                                    seekPreviewMs = null
+                                    userInteractionCount++
+                                },
+                                onDragCancel = {
+                                    seekPreviewMs = null
+                                }
+                            )
+                        }
+                        .pointerInput(isLocked) {
+                            awaitPointerEventScope {
+                                var previousDistance = 0f
+                                var previousCentroid = Offset.Zero
+                                var tracking = false
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val pressed = event.changes.filter { it.pressed }
+                                    if (pressed.size >= 2 && !isLocked) {
+                                        val first = pressed[0].position
+                                        val second = pressed[1].position
+                                        val distance = (first - second).getDistance()
+                                        val centroid = (first + second) / 2f
+                                        if (tracking && previousDistance > 0f) {
+                                            val factor = distance / previousDistance
+                                            zoomScale = (zoomScale * factor).coerceIn(1f, 3f)
+                                            zoomOffset += centroid - previousCentroid
+                                            val maxOffset = (zoomScale - 1f) * 400f
+                                            zoomOffset = Offset(
+                                                zoomOffset.x.coerceIn(-maxOffset, maxOffset),
+                                                zoomOffset.y.coerceIn(-maxOffset, maxOffset)
+                                            )
+                                            pressed.forEach { it.consume() }
+                                            userInteractionCount++
+                                        }
+                                        previousDistance = distance
+                                        previousCentroid = centroid
+                                        tracking = true
+                                        isPinching = true
+                                    } else {
+                                        tracking = false
+                                        previousDistance = 0f
+                                        isPinching = false
+                                    }
+                                }
+                            }
                         }
                 )
 
@@ -811,10 +992,31 @@ fun MobilePlayerView(
                     onOpenSubtitlePicker = onOpenSubtitlePicker,
                     onBackClick = onBackClick,
                     onPlayNextEpisode = onPlayNextEpisode,
+                    onPlayPreviousEpisode = onPlayPreviousEpisode,
+                    hasPreviousEpisode = hasPreviousEpisode,
                     onDismissNextEpisode = onDismissNextEpisode,
+                    upNextItems = upNextEpisodes.map { episode ->
+                        UpNextItem(
+                            label = UpNextQueue.label(
+                                playingSeasonNumber ?: 1,
+                                episode.episodeNumber,
+                                episode.name
+                            )
+                        )
+                    },
+                    onPlayUpNextItem = { index ->
+                        upNextEpisodes.getOrNull(index)?.let { onPlayEpisode(it) }
+                        userInteractionCount++
+                    },
+                    seekPreviewMs = seekPreviewMs,
                     aspectMode = aspectMode,
                     onAspectSelected = {
                         aspectMode = it
+                        userInteractionCount++
+                    },
+                    doubleTapIntervalSec = doubleTapIntervalSec,
+                    onDoubleTapIntervalSelected = {
+                        PlayerSettingsStore.setDoubleTapIntervalSec(it)
                         userInteractionCount++
                     },
                     pipButtonEnabled = pipButtonEnabled,

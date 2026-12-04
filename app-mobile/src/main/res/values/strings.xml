@@ -328,12 +328,23 @@
     <string name="audio_track_default">System default</string>
     <string name="mute">Mute</string>
     <string name="unmute">Unmute</string>
+
     <string name="jump_to_time">Jump to time</string>
     <string name="jump_to_time_hint">mm:ss or hh:mm:ss</string>
     <string name="jump_to_time_invalid">Enter a time within the video length</string>
+    <string name="previous_episode">Previous episode</string>
+    <string name="next_episode_button_label">Next episode</string>
     <string name="aspect_ratio">Aspect ratio</string>
     <string name="aspect_original">Original</string>
     <string name="aspect_stretch">Stretch</string>
+    <string name="auto_hide_delay">Auto-hide controls</string>
+    <string name="auto_hide_seconds">%d seconds</string>
+    <string name="double_tap_interval">Double-tap seek step</string>
+    <string name="double_tap_seconds">%d seconds</string>
+    <string name="seek_preview">Seek to %s</string>
+
+    <string name="up_next">Up next</string>
+    <string name="up_next_empty">No more episodes in this season</string>
     <string name="video_info">Video info</string>
     <string name="video_info_resolution">Resolution</string>
     <string name="video_info_codec">Codec</string>
@@ -342,4 +353,12 @@
     <string name="video_info_audio">Audio</string>
     <string name="video_info_duration">Duration</string>
     <string name="video_info_unavailable">Video info is not available for this stream</string>
+    <string name="player_settings">Player settings</string>
+    <string name="player_settings_desc">Playback, display and behaviour defaults for the player. Safe defaults are on.</string>
+    <string name="background_play">Background play</string>
+    <string name="background_play_desc">Audio keeps playing when the app is minimised or the screen turns off</string>
+    <string name="show_pip_button">Picture-in-Picture button</string>
+    <string name="show_pip_button_desc">Show the manual Picture-in-Picture button in the player</string>
+    <string name="match_refresh_rate">Match refresh rate</string>
+    <string name="match_refresh_rate_desc">In fullscreen, match the screen refresh rate to the video frame rate when the device supports it</string>
 </resources>

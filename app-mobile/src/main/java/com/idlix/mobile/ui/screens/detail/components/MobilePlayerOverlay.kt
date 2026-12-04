@@ -9,7 +9,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +87,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.idlix.data.local.PlayerSettingsStore
 import com.idlix.data.player.JumpToTime
 import com.idlix.data.player.PlaybackSpeed
 import com.idlix.data.player.VideoInfo
@@ -109,6 +113,7 @@ enum class PlayerAspectMode(val ratio: Float?) {
     STRETCH(null)
 }
 
+data class UpNextItem(val label: String)
 
 @Composable
 fun MobilePlayerOverlay(
@@ -147,8 +152,15 @@ fun MobilePlayerOverlay(
     onPlayNextEpisode: () -> Unit,
     onDismissNextEpisode: () -> Unit,
     onUserInteraction: () -> Unit,
+    onPlayPreviousEpisode: () -> Unit = {},
+    hasPreviousEpisode: Boolean = false,
+    seekPreviewMs: Long? = null,
     aspectMode: PlayerAspectMode = PlayerAspectMode.ORIGINAL,
     onAspectSelected: (PlayerAspectMode) -> Unit = {},
+    doubleTapIntervalSec: Int = PlayerSettingsStore.DEFAULT_DOUBLE_TAP_INTERVAL_SEC,
+    onDoubleTapIntervalSelected: (Int) -> Unit = {},
+    upNextItems: List<UpNextItem> = emptyList(),
+    onPlayUpNextItem: (Int) -> Unit = {},
     pipButtonEnabled: Boolean = true,
     videoInfo: VideoInfo.Data? = null,
     modifier: Modifier = Modifier
@@ -158,6 +170,7 @@ fun MobilePlayerOverlay(
     var showSpeedMenu by remember { mutableStateOf(false) }
     var showPlayerOptions by remember { mutableStateOf(false) }
     var showJumpDialog by remember { mutableStateOf(false) }
+    var showUpNextDialog by remember { mutableStateOf(false) }
     var showVideoInfoDialog by remember { mutableStateOf(false) }
 
     val effectivePos = (if (isScrubbing) scrubPositionMs.toLong() else currentPositionMs)
@@ -333,6 +346,26 @@ fun MobilePlayerOverlay(
                     ) {
                         IconButton(
                             onClick = {
+                                onPlayPreviousEpisode()
+                                onUserInteraction()
+                            },
+                            enabled = hasPreviousEpisode,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(Color.Black.copy(alpha = 0.4f), CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.SkipPrevious,
+                                contentDescription = stringResource(R.string.previous_episode),
+                                tint = Color.White.copy(
+                                    alpha = if (hasPreviousEpisode) 1f else 0.35f
+                                ),
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
                                 showJumpDialog = true
                                 onUserInteraction()
                             },
@@ -344,6 +377,26 @@ fun MobilePlayerOverlay(
                                 imageVector = Icons.Default.Schedule,
                                 contentDescription = stringResource(R.string.jump_to_time),
                                 tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = {
+                                showUpNextDialog = true
+                                onUserInteraction()
+                            },
+                            enabled = upNextItems.isNotEmpty(),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(Color.Black.copy(alpha = 0.4f), CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.FormatListBulleted,
+                                contentDescription = stringResource(R.string.up_next),
+                                tint = Color.White.copy(
+                                    alpha = if (upNextItems.isNotEmpty()) 1f else 0.35f
+                                ),
                                 modifier = Modifier.size(24.dp)
                             )
                         }
@@ -492,6 +545,24 @@ fun MobilePlayerOverlay(
                             }
 
                             IconButton(
+                                onClick = {
+                                    onPlayNextEpisode()
+                                    onUserInteraction()
+                                },
+                                enabled = nextEpisode != null,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.SkipNext,
+                                    contentDescription = stringResource(R.string.next_episode_button_label),
+                                    tint = Color.White.copy(
+                                        alpha = if (nextEpisode != null) 1f else 0.35f
+                                    ),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            IconButton(
                                 onClick = onToggleFullscreen,
                                 modifier = Modifier.size(48.dp)
                             ) {
@@ -600,11 +671,28 @@ fun MobilePlayerOverlay(
                     showPlayerOptions = false
                     onAspectSelected(mode)
                 },
+                doubleTapIntervalSec = doubleTapIntervalSec,
+                onDoubleTapIntervalSelected = { interval ->
+                    showPlayerOptions = false
+                    onDoubleTapIntervalSelected(interval)
+                },
                 onShowVideoInfo = {
                     showPlayerOptions = false
                     showVideoInfoDialog = true
                 },
                 onDismiss = { showPlayerOptions = false }
+            )
+        }
+
+        if (showUpNextDialog && !isLocked) {
+            UpNextDialog(
+                items = upNextItems,
+                onItemSelected = { index ->
+                    showUpNextDialog = false
+                    onPlayUpNextItem(index)
+                    onUserInteraction()
+                },
+                onDismiss = { showUpNextDialog = false }
             )
         }
 
@@ -626,6 +714,26 @@ fun MobilePlayerOverlay(
                 },
                 onDismiss = { showJumpDialog = false }
             )
+        }
+
+        val previewMs = if (isScrubbing) scrubPositionMs.toLong() else seekPreviewMs
+        if (previewMs != null && !isLocked) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 116.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.85f))
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.seek_preview, JumpToTime.format(previewMs)),
+                    color = TextWhite,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
 
         // HUD: Brightness Indicator (Left)
@@ -737,7 +845,7 @@ fun MobilePlayerOverlay(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = if (isForward) "+10s" else "-10s",
+                        text = "${if (isForward) "+" else ""}${doubleTapSeekFeedback}s",
                         color = TextWhite,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -956,6 +1064,8 @@ private fun PlayerOptionsDialog(
     onAudioSelected: (AudioTrackOption?) -> Unit,
     aspectMode: PlayerAspectMode,
     onAspectSelected: (PlayerAspectMode) -> Unit,
+    doubleTapIntervalSec: Int,
+    onDoubleTapIntervalSelected: (Int) -> Unit,
     onShowVideoInfo: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1034,6 +1144,19 @@ private fun PlayerOptionsDialog(
                         label = label,
                         isSelected = aspectMode == mode,
                         onClick = { onAspectSelected(mode) }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.double_tap_interval),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                for (interval in PlayerSettingsStore.DOUBLE_TAP_INTERVAL_OPTIONS_SEC) {
+                    OptionRow(
+                        label = stringResource(R.string.double_tap_seconds, interval),
+                        isSelected = doubleTapIntervalSec == interval,
+                        onClick = { onDoubleTapIntervalSelected(interval) }
                     )
                 }
 
@@ -1137,6 +1260,67 @@ private fun JumpToTimeDialog(
                 )
             }
         },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.cancel),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun UpNextDialog(
+    items: List<UpNextItem>,
+    onItemSelected: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.up_next),
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (items.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.up_next_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextMuted
+                    )
+                }
+                for ((index, item) in items.withIndex()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clickable { onItemSelected(index) }
+                            .padding(horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = item.label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = null,
+                            tint = IdlixRed,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {},
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(

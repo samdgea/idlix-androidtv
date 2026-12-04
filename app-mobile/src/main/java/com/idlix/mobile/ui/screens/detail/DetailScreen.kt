@@ -276,6 +276,22 @@ fun DetailScreen(
                         }
                     },
                     onPlayNextEpisode = { viewModel.playNextEpisode() },
+                    onPlayPreviousEpisode = { viewModel.playPreviousEpisode() },
+                    hasPreviousEpisode = uiState.episodes.indexOfFirst {
+                        it.id == uiState.playingEpisode?.id
+                    } > 0,
+                    upNextEpisodes = run {
+                        val playingIndex = uiState.episodes.indexOfFirst {
+                            it.id == uiState.playingEpisode?.id
+                        }
+                        if (playingIndex >= 0) {
+                            uiState.episodes.drop(playingIndex + 1)
+                        } else {
+                            emptyList()
+                        }
+                    },
+                    playingSeasonNumber = uiState.playingSeasonNumber,
+                    onPlayEpisode = { episode -> viewModel.selectEpisode(episode) },
                     onDismissNextEpisode = { viewModel.dismissNextEpisode() },
                     onRetryPlayback = { viewModel.retryPlayback() },
                     onSaveProgress = { pos, dur -> viewModel.saveProgress(pos, dur) },
