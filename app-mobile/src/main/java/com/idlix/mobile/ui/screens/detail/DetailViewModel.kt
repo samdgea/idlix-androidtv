@@ -20,6 +20,7 @@ import com.idlix.data.model.SubtitleTrack
 import com.idlix.data.repository.IdlixRepository
 import com.idlix.data.repository.SubdlRepository
 import com.idlix.data.util.SubdlTitleCleaner
+import com.idlix.mobile.download.DownloadStatus
 import com.idlix.mobile.download.OfflineDownloadItem
 import com.idlix.mobile.download.OfflineDownloadManager
 import com.idlix.mobile.download.OfflineDownloadStore
@@ -1258,6 +1259,15 @@ class DetailViewModel(
             posterUrl = episode.fullStillUrl.ifBlank { series.fullPosterUrl },
             backdropUrl = series.fullBackdropUrl
         )
+    }
+
+    fun downloadAllEpisodes() {
+        val episodes = _uiState.value.episodes
+        if (episodes.isEmpty()) return
+        for (episode in episodes) {
+            if (downloadStore.getById(episode.id)?.status == DownloadStatus.COMPLETED) continue
+            downloadEpisode(episode)
+        }
     }
 
     fun pauseDownload(contentId: String) {

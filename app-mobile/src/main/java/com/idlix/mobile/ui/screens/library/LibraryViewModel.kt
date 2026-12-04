@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.idlix.data.local.WatchHistoryStore
 import com.idlix.data.model.WatchHistoryItem
+import com.idlix.mobile.download.DownloadStatus
 import com.idlix.mobile.download.OfflineDownloadItem
 import com.idlix.mobile.download.OfflineDownloadManager
 import com.idlix.mobile.download.OfflineDownloadStore
@@ -69,8 +70,20 @@ class LibraryViewModel(
         OfflineDownloadManager.pauseDownload(getApplication(), contentId)
     }
 
+    fun pauseAllDownloads() {
+        _uiState.value.downloadItems
+            .filter { it.isActive }
+            .forEach { pauseDownload(it.contentId) }
+    }
+
     fun resumeDownload(contentId: String) {
         OfflineDownloadManager.resumeDownload(getApplication(), contentId)
+    }
+
+    fun resumeAllDownloads() {
+        _uiState.value.downloadItems
+            .filter { it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.FAILED }
+            .forEach { resumeDownload(it.contentId) }
     }
 
     fun removeDownload(contentId: String) {

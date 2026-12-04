@@ -249,6 +249,7 @@
     <string name="tab_watch_history">Riwayat Tontonan</string>
     <string name="tab_offline_downloads">Unduhan Offline</string>
     <string name="download_action">Unduh</string>
+    <string name="download_all">Unduh Semua</string>
     <string name="download_downloaded">Terunduh</string>
     <string name="download_paused_label">Dijeda (%1$d%%)</string>
     <string name="download_failed_retry">Gagal • Ulangi</string>
@@ -260,6 +261,14 @@
     <string name="download_status_failed">Gagal mengunduh: %1$s</string>
     <string name="download_pause">Jeda</string>
     <string name="download_resume">Lanjutkan</string>
+    <string name="download_pause_all">Jeda Semua</string>
+    <string name="download_resume_all">Lanjutkan Semua</string>
+    <string name="download_section_downloading">Sedang Diunduh</string>
+    <string name="download_section_downloaded">Hasil Download</string>
+    <plurals name="download_group_episodes">
+        <item quantity="one">%1$s • %2$d episode</item>
+        <item quantity="other">%1$s • %2$d episode</item>
+    </plurals>
     <string name="download_delete">Hapus Unduhan</string>
     <string name="download_play_offline">Tonton Offline</string>
     <string name="download_clear_all_title">Hapus Semua Unduhan?</string>

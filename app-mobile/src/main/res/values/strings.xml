@@ -249,6 +249,7 @@
     <string name="tab_watch_history">Watch History</string>
     <string name="tab_offline_downloads">Offline Downloads</string>
     <string name="download_action">Download</string>
+    <string name="download_all">Download All</string>
     <string name="download_downloaded">Downloaded</string>
     <string name="download_paused_label">Paused (%1$d%%)</string>
     <string name="download_failed_retry">Failed • Retry</string>
@@ -260,6 +261,14 @@
     <string name="download_status_failed">Download failed: %1$s</string>
     <string name="download_pause">Pause</string>
     <string name="download_resume">Resume</string>
+    <string name="download_pause_all">Pause All</string>
+    <string name="download_resume_all">Resume All</string>
+    <string name="download_section_downloading">Downloading</string>
+    <string name="download_section_downloaded">Downloaded</string>
+    <plurals name="download_group_episodes">
+        <item quantity="one">%1$s • %2$d episode</item>
+        <item quantity="other">%1$s • %2$d episodes</item>
+    </plurals>
     <string name="download_delete">Delete Download</string>
     <string name="download_play_offline">Watch Offline</string>
     <string name="download_clear_all_title">Delete All Downloads?</string>

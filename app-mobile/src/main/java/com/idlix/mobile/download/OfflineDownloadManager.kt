@@ -191,7 +191,7 @@ object OfflineDownloadManager {
         contentId: String
     ) {
         val item = store.getById(contentId) ?: return
-        val contentDir = store.getContentDir(contentId)
+        val contentDir = store.getContentDir(item)
         val segmentsDir = File(contentDir, "segments").apply { mkdirs() }
         val subtitlesDir = File(contentDir, "subtitles").apply { mkdirs() }
 
