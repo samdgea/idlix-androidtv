@@ -626,6 +626,8 @@ fun MobilePlayerView(
                 },
                 update = { view ->
                     val playerView = view.getChildAt(0) as PlayerView
+                    // The factory runs once, so re-attach the player here when it changes or the surface stays on the released old player.
+                    if (playerView.player !== exoPlayer) playerView.player = exoPlayer
                     playerView.setBackgroundColor(appearance.backgroundColor)
                     playerView.setShutterBackgroundColor(appearance.backgroundColor)
                     playerView.resizeMode = if (aspectMode == PlayerAspectMode.STRETCH) {

@@ -24,6 +24,7 @@ import com.idlix.mobile.download.DownloadStatus
 import com.idlix.mobile.download.OfflineDownloadItem
 import com.idlix.mobile.download.OfflineDownloadManager
 import com.idlix.mobile.download.OfflineDownloadStore
+import com.idlix.mobile.download.OfflinePlayback
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -733,32 +734,16 @@ class DetailViewModel(
                 )
             }
 
-            // Offline-first playback: if downloaded and local playlist exists, play immediately without countdown or network
-            val offlineItem = downloadStore.getById(contentId)
-            if (offlineItem != null && offlineItem.isPlayableOffline) {
-                val localPlaylistFile = File(offlineItem.localPlaylistPath!!)
-                val localMasterUri = Uri.fromFile(localPlaylistFile).toString()
-                val localResolved = ResolvedPlayback(
-                    title = offlineItem.title.ifBlank { title },
-                    hlsMasterUrl = localMasterUri,
-                    subtitles = offlineItem.localSubtitles,
-                    durationSec = offlineItem.durationSec,
-                    videoId = offlineItem.contentId
-                )
-                val prefLang = com.idlix.data.util.LocaleHelper.getPreferredLanguage()
-                val fallbackLang = if (prefLang == "id") "en" else "id"
-                val defaultSub = localResolved.subtitles.firstOrNull { it.lang.equals(prefLang, ignoreCase = true) }
-                    ?: localResolved.subtitles.firstOrNull { it.lang.equals(fallbackLang, ignoreCase = true) }
-                    ?: localResolved.subtitles.firstOrNull()
-
-                _uiState.value = _uiState.value.copy(
-                    isStreamLoading = false,
-                    countdownSeconds = 0,
-                    streamError = null,
-                    resolvedStream = localResolved,
-                    selectedSubtitle = defaultSub,
-                    isSubtitleEnabled = defaultSub != null
-                )
+            val offlineItem = OfflinePlayback.findPlayableOffline(
+                downloads = downloadStore.getAll(),
+                contentId = contentId,
+                contentType = contentType,
+                slug = slug,
+                seasonNumber = seasonNumber,
+                episodeNumber = episodeNumber
+            )
+            if (offlineItem != null) {
+                playLocalDownload(offlineItem, title)
                 return@launch
             }
 
@@ -798,12 +783,54 @@ class DetailViewModel(
                     isSubtitleEnabled = defaultSub != null
                 )
             }.onFailure { err ->
-                _uiState.value = _uiState.value.copy(
-                    isStreamLoading = false,
-                    streamError = err.localizedMessage ?: "Failed to play stream"
-                )
+                val fallbackItem = if (OfflinePlayback.isNetworkError(err)) {
+                    OfflinePlayback.findPlayableOffline(
+                        downloads = downloadStore.getAll(),
+                        contentId = contentId,
+                        contentType = contentType,
+                        slug = slug,
+                        seasonNumber = seasonNumber,
+                        episodeNumber = episodeNumber
+                    )
+                } else {
+                    null
+                }
+                if (fallbackItem != null) {
+                    playLocalDownload(fallbackItem, title)
+                } else {
+                    _uiState.value = _uiState.value.copy(
+                        isStreamLoading = false,
+                        streamError = err.localizedMessage ?: "Failed to play stream"
+                    )
+                }
             }
         }
+    }
+
+    private fun playLocalDownload(item: OfflineDownloadItem, fallbackTitle: String) {
+        val localPlaylistFile = File(item.localPlaylistPath!!)
+        val localMasterUri = Uri.fromFile(localPlaylistFile).toString()
+        val localResolved = ResolvedPlayback(
+            title = item.title.ifBlank { fallbackTitle },
+            hlsMasterUrl = localMasterUri,
+            subtitles = item.localSubtitles,
+            durationSec = item.durationSec,
+            videoId = item.contentId
+        )
+        val prefLang = com.idlix.data.util.LocaleHelper.getPreferredLanguage()
+        val fallbackLang = if (prefLang == "id") "en" else "id"
+        val defaultSub = localResolved.subtitles.firstOrNull { it.lang.equals(prefLang, ignoreCase = true) }
+            ?: localResolved.subtitles.firstOrNull { it.lang.equals(fallbackLang, ignoreCase = true) }
+            ?: localResolved.subtitles.firstOrNull()
+
+        _uiState.value = _uiState.value.copy(
+            isStreamLoading = false,
+            countdownSeconds = 0,
+            streamError = null,
+            resolvedStream = localResolved,
+            selectedSubtitle = defaultSub,
+            isSubtitleEnabled = defaultSub != null
+        )
     }
 
     private fun resolveNextEpisode(
