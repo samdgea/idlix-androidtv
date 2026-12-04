@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import com.idlix.data.local.PlayerAppearanceStore
+import com.idlix.data.local.PlayerSettingsStore
 import com.idlix.data.update.AppUpdateManager
 import com.idlix.mobile.player.PipController
 import com.idlix.mobile.ui.navigation.MainScaffold
@@ -16,6 +17,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PlayerAppearanceStore.init(applicationContext)
+        PlayerSettingsStore.init(applicationContext)
         enableEdgeToEdge()
 
         setContent {

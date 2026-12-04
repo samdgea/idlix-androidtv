@@ -265,6 +265,9 @@ fun DetailScreen(
                     isNextEpisodeDismissed = uiState.isNextEpisodeDismissed,
                     onToggleFullscreen = { isFullscreen = !isFullscreen },
                     onOpenSubtitlePicker = { viewModel.openSubtitlePicker() },
+                    onLockChange = { locked ->
+                        if (locked) viewModel.closeSubtitlePicker()
+                    },
                     onBackClick = {
                         if (isFullscreen) {
                             isFullscreen = false

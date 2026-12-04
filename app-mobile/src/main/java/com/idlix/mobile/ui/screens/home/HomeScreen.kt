@@ -14,9 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Person
@@ -29,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -95,14 +95,13 @@ fun HomeScreen(
                     Text(
                         text = stringResource(R.string.unable_to_connect),
                         color = TextWhite,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleMedium
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = uiState.error ?: "",
                         color = TextMuted,
-                        fontSize = 12.sp
+                        style = MaterialTheme.typography.bodySmall
                     )
                     Spacer(modifier = Modifier.height(16.dp))
                     Button(
@@ -132,152 +131,170 @@ fun HomeScreen(
                 }
             }
         } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
+            LazyColumn(
+                modifier = Modifier.fillMaxSize()
             ) {
                 // Header Bar (Logo & Settings Button)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.idlix_logo),
-                        contentDescription = "IDLIX Logo",
-                        modifier = Modifier.height(28.dp)
-                    )
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.idlix_logo),
+                            contentDescription = "IDLIX Logo",
+                            modifier = Modifier.height(28.dp)
+                        )
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onNavigateToAccount) {
-                            Icon(
-                                imageVector = Icons.Filled.Person,
-                                contentDescription = stringResource(R.string.account),
-                                tint = if (authState is AuthState.Authenticated) Color(0xFF4CAF50) else TextWhite
-                            )
-                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = onNavigateToAccount) {
+                                Icon(
+                                    imageVector = Icons.Filled.Person,
+                                    contentDescription = stringResource(R.string.account),
+                                    tint = if (authState is AuthState.Authenticated) Color(0xFF4CAF50) else TextWhite
+                                )
+                            }
 
-                        IconButton(onClick = onNavigateToSettings) {
-                            Icon(
-                                imageVector = Icons.Filled.Settings,
-                                contentDescription = stringResource(R.string.settings),
-                                tint = TextWhite
-                            )
+                            IconButton(onClick = onNavigateToSettings) {
+                                Icon(
+                                    imageVector = Icons.Filled.Settings,
+                                    contentDescription = stringResource(R.string.settings),
+                                    tint = TextWhite
+                                )
+                            }
                         }
                     }
                 }
 
                 if (uiState.bannerMovies.isNotEmpty()) {
-                    HeroBannerPager(
-                        movies = uiState.bannerMovies,
-                        onItemClick = { slug -> onNavigateToDetail("movie", slug) }
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    item {
+                        HeroBannerPager(
+                            movies = uiState.bannerMovies,
+                            onItemClick = { slug -> onNavigateToDetail("movie", slug) }
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                 }
 
                 if (uiState.continueWatching.isNotEmpty()) {
-                    ContinueWatchingSection(
-                        items = uiState.continueWatching,
-                        onItemClick = { item -> onContinueWatchingClick(item) }
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
+                    item {
+                        ContinueWatchingSection(
+                            items = uiState.continueWatching,
+                            onItemClick = { item -> onContinueWatchingClick(item) }
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                 }
 
                 if (uiState.bannerMovies.isEmpty() && uiState.popularMovies.isEmpty()) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                    ) {
-                        Column(
+                    item {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
                         ) {
-                            Text(
-                                text = uiState.error ?: stringResource(R.string.failed_load_recommendations),
-                                color = TextWhite,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(
-                                    onClick = { viewModel.loadData() },
-                                    colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
-                                    shape = RoundedCornerShape(6.dp)
-                                ) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.retry), fontSize = 12.sp)
-                                }
-                                OutlinedButton(
-                                    onClick = onOpenOfflineDownloads,
-                                    shape = RoundedCornerShape(6.dp)
-                                ) {
-                                    Icon(Icons.Filled.Download, contentDescription = null, tint = TextWhite, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(stringResource(R.string.open_offline_downloads), color = TextWhite, fontSize = 12.sp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = uiState.error ?: stringResource(R.string.failed_load_recommendations),
+                                    color = TextWhite,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Button(
+                                        onClick = { viewModel.loadData() },
+                                        colors = ButtonDefaults.buttonColors(containerColor = IdlixRed),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(stringResource(R.string.retry), style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    OutlinedButton(
+                                        onClick = onOpenOfflineDownloads,
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Icon(Icons.Filled.Download, contentDescription = null, tint = TextWhite, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(stringResource(R.string.open_offline_downloads), color = TextWhite, style = MaterialTheme.typography.bodySmall)
+                                    }
                                 }
                             }
                         }
+                        Spacer(modifier = Modifier.height(16.dp))
                     }
-                    Spacer(modifier = Modifier.height(16.dp))
                 }
 
                 if (uiState.trending.isNotEmpty()) {
-                    MovieSwimlane(
-                        title = stringResource(R.string.trending_now),
-                        movies = uiState.trending,
-                        onMovieClick = { slug -> onNavigateToDetail("movie", slug) }
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
+                    item {
+                        MovieSwimlane(
+                            title = stringResource(R.string.trending_now),
+                            movies = uiState.trending,
+                            onMovieClick = { slug -> onNavigateToDetail("movie", slug) }
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                 }
 
                 if (uiState.popularSeries.isNotEmpty()) {
-                    SeriesSwimlane(
-                        title = stringResource(R.string.popular_series),
-                        seriesList = uiState.popularSeries,
-                        onSeriesClick = { slug -> onNavigateToDetail("series", slug) }
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
+                    item {
+                        SeriesSwimlane(
+                            title = stringResource(R.string.popular_series),
+                            seriesList = uiState.popularSeries,
+                            onSeriesClick = { slug -> onNavigateToDetail("series", slug) }
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                 }
 
                 if (uiState.popularMovies.isNotEmpty()) {
-                    MovieSwimlane(
-                        title = stringResource(R.string.popular_movies),
-                        movies = uiState.popularMovies,
-                        onMovieClick = { slug -> onNavigateToDetail("movie", slug) }
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
+                    item {
+                        MovieSwimlane(
+                            title = stringResource(R.string.popular_movies),
+                            movies = uiState.popularMovies,
+                            onMovieClick = { slug -> onNavigateToDetail("movie", slug) }
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                 }
 
                 if (uiState.actionMovies.isNotEmpty()) {
-                    MovieSwimlane(
-                        title = stringResource(R.string.movies_action),
-                        movies = uiState.actionMovies,
-                        onMovieClick = { slug -> onNavigateToDetail("movie", slug) }
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
+                    item {
+                        MovieSwimlane(
+                            title = stringResource(R.string.movies_action),
+                            movies = uiState.actionMovies,
+                            onMovieClick = { slug -> onNavigateToDetail("movie", slug) }
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                 }
 
                 if (uiState.comedyMovies.isNotEmpty()) {
-                    MovieSwimlane(
-                        title = stringResource(R.string.movies_comedy),
-                        movies = uiState.comedyMovies,
-                        onMovieClick = { slug -> onNavigateToDetail("movie", slug) }
-                    )
-                    Spacer(modifier = Modifier.height(24.dp))
+                    item {
+                        MovieSwimlane(
+                            title = stringResource(R.string.movies_comedy),
+                            movies = uiState.comedyMovies,
+                            onMovieClick = { slug -> onNavigateToDetail("movie", slug) }
+                        )
+                        Spacer(modifier = Modifier.height(16.dp))
+                    }
                 }
 
-                Spacer(modifier = Modifier.height(40.dp))
+                item {
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
             }
         }
     }

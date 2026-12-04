@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,7 +60,7 @@ fun HeroBannerPager(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(340.dp)
+            .height(250.dp)
     ) {
         HorizontalPager(
             state = pagerState,
@@ -131,7 +132,7 @@ fun HeroBannerPager(
                         Text(
                             text = genreText,
                             color = TextMuted,
-                            fontSize = 12.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )

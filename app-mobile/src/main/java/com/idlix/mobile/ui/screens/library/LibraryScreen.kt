@@ -40,6 +40,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -125,8 +126,7 @@ fun LibraryScreen(
             Text(
                 text = stringResource(R.string.library),
                 color = TextWhite,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.titleLarge
             )
 
             Row {
@@ -262,8 +262,7 @@ fun LibraryScreen(
                         Text(
                             text = stringResource(R.string.no_history_title),
                             color = TextWhite,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleMedium
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -286,7 +285,8 @@ fun LibraryScreen(
                         ContinueWatchingCard(
                             item = item,
                             onClick = { onHistoryItemClick(item) },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            width = null
                         )
                     }
                 }
@@ -319,8 +319,7 @@ fun LibraryScreen(
                         Text(
                             text = stringResource(R.string.download_empty_title),
                             color = TextWhite,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -355,7 +354,7 @@ fun LibraryScreen(
                                     OfflineDownloadItem.formatBytes(uiState.totalStorageBytes)
                                 ),
                                 color = TextSecondary,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -539,7 +538,7 @@ private fun OfflineDownloadCard(
                 Text(
                     text = item.title,
                     color = TextWhite,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -577,7 +576,7 @@ private fun OfflineDownloadCard(
                         DownloadStatus.PAUSED -> GoldStar
                         else -> TextMuted
                     },
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

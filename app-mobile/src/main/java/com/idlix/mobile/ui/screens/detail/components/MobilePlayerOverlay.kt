@@ -3,9 +3,16 @@ package com.idlix.mobile.ui.screens.detail.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,10 +41,12 @@ import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,14 +65,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.idlix.data.model.PlaybackSpeed
+import com.idlix.data.player.PlaybackSpeed
 import com.idlix.mobile.R
 import com.idlix.mobile.ui.screens.detail.NextEpisodeInfo
 import com.idlix.mobile.ui.theme.IdlixRed
@@ -79,7 +93,10 @@ fun MobilePlayerOverlay(
     durationMs: Long,
     isFullscreen: Boolean,
     isSubtitleEnabled: Boolean,
-    playbackSpeed: PlaybackSpeed = PlaybackSpeed.NORMAL,
+    playbackSpeed: Float = 1.0f,
+    onPlaybackSpeedChange: (Float) -> Unit = {},
+    isLocked: Boolean = false,
+    onToggleLock: () -> Unit = {},
     nextEpisode: NextEpisodeInfo?,
     isNextEpisodeDismissed: Boolean,
     brightnessIndicator: Float?, // 0f..1f or null if not dragging
@@ -89,26 +106,28 @@ fun MobilePlayerOverlay(
     onSeekBy: (Long) -> Unit,
     onSeekTo: (Long) -> Unit,
     onToggleFullscreen: () -> Unit,
+    onEnterPip: () -> Unit = {},
     onOpenSubtitlePicker: () -> Unit,
-    onOpenSpeedPicker: () -> Unit,
     onBackClick: () -> Unit,
     onPlayNextEpisode: () -> Unit,
     onDismissNextEpisode: () -> Unit,
     onUserInteraction: () -> Unit,
+    pipButtonEnabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubPositionMs by remember { mutableFloatStateOf(0f) }
+    var showSpeedMenu by remember { mutableStateOf(false) }
 
-    val effectivePos = if (isScrubbing) scrubPositionMs.toLong() else currentPositionMs
+    val effectivePos = (if (isScrubbing) scrubPositionMs.toLong() else currentPositionMs)
+        .coerceIn(0L, durationMs.coerceAtLeast(0L))
     val remainingMs = if (durationMs > 0L) (durationMs - currentPositionMs).coerceAtLeast(0L) else Long.MAX_VALUE
     val isNearEnd = durationMs > 60_000L && remainingMs in 0L..90_000L
-    val showNextEpisodeCard = isNearEnd && nextEpisode != null && !isNextEpisodeDismissed
+    val showNextEpisodeCard = !isLocked && isNearEnd && nextEpisode != null && !isNextEpisodeDismissed
 
     Box(modifier = modifier.fillMaxSize()) {
-        // Overlay Controls (Top bar, Center controls, Bottom bar)
         AnimatedVisibility(
-            visible = showControls,
+            visible = showControls && !isLocked,
             enter = fadeIn(),
             exit = fadeOut()
         ) {
@@ -116,11 +135,6 @@ fun MobilePlayerOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.5f))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onUserInteraction
-                    )
             ) {
                 // Top Bar
                 Row(
@@ -145,7 +159,7 @@ fun MobilePlayerOverlay(
                 ) {
                     IconButton(
                         onClick = onBackClick,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -181,7 +195,7 @@ fun MobilePlayerOverlay(
                     // CC Subtitle button
                     IconButton(
                         onClick = onOpenSubtitlePicker,
-                        modifier = Modifier.size(40.dp)
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.ClosedCaption,
@@ -189,14 +203,7 @@ fun MobilePlayerOverlay(
                             tint = if (isSubtitleEnabled) IdlixRed else Color.White.copy(alpha = 0.7f)
                         )
                     }
-                }
 
-                // Center Controls: -10s, Play/Pause, +10s
-                Row(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalArrangement = Arrangement.spacedBy(28.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
                     IconButton(
                         onClick = { onSeekBy(-10_000L) },
                         modifier = Modifier
@@ -212,31 +219,71 @@ fun MobilePlayerOverlay(
                     }
 
                     IconButton(
-                        onClick = onTogglePlayPause,
-                        modifier = Modifier
-                            .size(64.dp)
-                            .background(IdlixRed, CircleShape)
+                        onClick = {
+                            onToggleLock()
+                            onUserInteraction()
+                        },
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Color.White,
-                            modifier = Modifier.size(38.dp)
+                            imageVector = Icons.Default.Lock,
+                            contentDescription = stringResource(R.string.lock_player),
+                            tint = Color.White
                         )
                     }
+                }
 
-                    IconButton(
-                        onClick = { onSeekBy(10_000L) },
-                        modifier = Modifier
-                            .size(46.dp)
-                            .background(Color.Black.copy(alpha = 0.4f), CircleShape)
+                Column(
+                    modifier = Modifier.align(Alignment.Center),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(28.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Forward10,
-                            contentDescription = stringResource(R.string.forward_10s),
-                            tint = Color.White,
-                            modifier = Modifier.size(28.dp)
-                        )
+                        IconButton(
+                            onClick = { onSeekBy(-10_000L) },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(Color.Black.copy(alpha = 0.4f), CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Replay10,
+                                contentDescription = stringResource(R.string.rewind_10s),
+                                tint = Color.White,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = onTogglePlayPause,
+                            modifier = Modifier
+                                .size(64.dp)
+                                .background(IdlixRed, CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                contentDescription = if (isPlaying) "Pause" else "Play",
+                                tint = Color.White,
+                                modifier = Modifier.size(38.dp)
+                            )
+                        }
+
+                        IconButton(
+                            onClick = { onSeekBy(10_000L) },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(Color.Black.copy(alpha = 0.4f), CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Forward10,
+                                contentDescription = stringResource(R.string.forward_10s),
+                                tint = Color.White,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
                     }
                 }
 
@@ -279,6 +326,41 @@ fun MobilePlayerOverlay(
                             activeTrackColor = IdlixRed,
                             inactiveTrackColor = Color.White.copy(alpha = 0.3f)
                         ),
+                        thumb = {
+                            Box(
+                                modifier = Modifier
+                                    .size(12.dp)
+                                    .background(IdlixRed, CircleShape)
+                            )
+                        },
+                        track = { sliderState ->
+                            val range = sliderState.valueRange
+                            val fraction = (
+                                (sliderState.value - range.start) /
+                                    (range.endInclusive - range.start)
+                                ).coerceIn(0f, 1f)
+                            Canvas(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(3.dp)
+                            ) {
+                                val centerY = size.height / 2f
+                                drawLine(
+                                    color = Color.White.copy(alpha = 0.3f),
+                                    start = Offset(0f, centerY),
+                                    end = Offset(size.width, centerY),
+                                    strokeWidth = size.height,
+                                    cap = StrokeCap.Round
+                                )
+                                drawLine(
+                                    color = IdlixRed,
+                                    start = Offset(0f, centerY),
+                                    end = Offset(size.width * fraction, centerY),
+                                    strokeWidth = size.height,
+                                    cap = StrokeCap.Round
+                                )
+                            }
+                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(28.dp)
@@ -289,50 +371,51 @@ fun MobilePlayerOverlay(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "${formatDuration(effectivePos)} / ${formatDuration(durationMs)}",
-                            color = TextWhite,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "${formatDuration(effectivePos)} / ${formatDuration(durationMs)}",
+                                color = TextWhite,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
 
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val isCustomSpeed = playbackSpeed != PlaybackSpeed.NORMAL
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(
-                                        if (isCustomSpeed) IdlixRed else Color.White.copy(alpha = 0.16f)
-                                    )
-                                    .clickable {
-                                        onOpenSpeedPicker()
-                                        onUserInteraction()
-                                    }
-                                    .padding(horizontal = 9.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(
+                                onClick = {
+                                    showSpeedMenu = true
+                                    onUserInteraction()
+                                },
+                                modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Speed,
-                                    contentDescription = stringResource(R.string.playback_speed),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(15.dp)
-                                )
                                 Text(
-                                    text = playbackSpeed.shortLabel,
-                                    color = Color.White,
-                                    fontSize = 11.sp,
+                                    text = PlaybackSpeed.format(playbackSpeed),
+                                    color = TextWhite,
+                                    style = MaterialTheme.typography.labelLarge,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
 
-                            // Bottom-right Fullscreen Expand/Exit button
+                            if (pipButtonEnabled) {
+                                IconButton(
+                                    onClick = {
+                                        onEnterPip()
+                                        onUserInteraction()
+                                    },
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.PictureInPictureAlt,
+                                        contentDescription = stringResource(R.string.picture_in_picture),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+
                             IconButton(
                                 onClick = onToggleFullscreen,
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
                                     imageVector = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
@@ -347,6 +430,78 @@ fun MobilePlayerOverlay(
             }
         }
 
+        if (isLocked && showControls) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Black.copy(alpha = 0.85f), Color.Transparent)
+                            )
+                        )
+                        .then(
+                            if (isFullscreen) {
+                                Modifier
+                                    .windowInsetsPadding(WindowInsets.displayCutout)
+                                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                            } else {
+                                Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                            }
+                        ),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = onBackClick,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
+                            tint = Color.White
+                        )
+                    }
+
+                    Text(
+                        text = stringResource(R.string.player_locked),
+                        color = TextWhite,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp)
+                    )
+
+                    IconButton(
+                        onClick = {
+                            onToggleLock()
+                            onUserInteraction()
+                        },
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LockOpen,
+                            contentDescription = stringResource(R.string.unlock_player),
+                            tint = Color.White
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showSpeedMenu && !isLocked) {
+            PlaybackSpeedMenu(
+                currentSpeed = playbackSpeed,
+                onSpeedSelected = { speed ->
+                    showSpeedMenu = false
+                    onPlaybackSpeedChange(speed)
+                },
+                onDismiss = { showSpeedMenu = false }
+            )
+        }
         // HUD: Brightness Indicator (Left)
         if (brightnessIndicator != null) {
             Box(
@@ -490,7 +645,7 @@ fun MobilePlayerOverlay(
                         )
                         IconButton(
                             onClick = onDismissNextEpisode,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -533,6 +688,136 @@ fun MobilePlayerOverlay(
             }
         }
     }
+}
+
+@Composable
+private fun PlaybackSpeedMenu(
+    currentSpeed: Float,
+    onSpeedSelected: (Float) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var customText by remember(currentSpeed) {
+        mutableStateOf(PlaybackSpeed.format(currentSpeed).removeSuffix("x"))
+    }
+    var showError by remember { mutableStateOf(false) }
+    val applyCustom: () -> Unit = {
+        val parsed = PlaybackSpeed.parseCustom(customText)
+        if (parsed == null) {
+            showError = true
+        } else {
+            onSpeedSelected(parsed)
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.playback_speed),
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            val textMaxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.5f
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .heightIn(max = textMaxHeight)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                for (rowPresets in PlaybackSpeed.PRESETS.chunked(2)) {
+                    Row(modifier = Modifier.fillMaxWidth()) {
+                        for (preset in rowPresets) {
+                            val selected = preset == PlaybackSpeed.clamp(currentSpeed)
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .defaultMinSize(minHeight = 40.dp)
+                                    .clickable { onSpeedSelected(preset) }
+                                    .padding(horizontal = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = PlaybackSpeed.format(preset),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (selected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = IdlixRed,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (rowPresets.size == 1) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.playback_speed_custom),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = customText,
+                        onValueChange = {
+                            customText = it
+                            showError = false
+                        },
+                        placeholder = {
+                            Text(
+                                text = stringResource(R.string.playback_speed_hint),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        },
+                        suffix = {
+                            Text(
+                                text = "x",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = showError,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = applyCustom) {
+                        Text(
+                            text = stringResource(R.string.apply),
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+                if (showError) {
+                    Text(
+                        text = stringResource(R.string.playback_speed_invalid),
+                        color = IdlixRed,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.cancel),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    )
 }
 
 private fun formatDuration(ms: Long): String {

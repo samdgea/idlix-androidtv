@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -56,21 +57,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
-import com.idlix.data.model.PlaybackSpeed
 import com.idlix.data.model.ResolvedPlayback
 import com.idlix.data.model.SubtitleTrack
 import com.idlix.data.local.PlayerAppearanceStore
+import com.idlix.data.local.PlayerSettingsStore
+import com.idlix.data.player.PlaybackSpeed
 import com.idlix.player.ui.SubtitleOverlay
 import com.idlix.player.ui.rememberPlayerCues
 import com.idlix.mobile.R
 import com.idlix.mobile.player.MediaSourceHelper
 import com.idlix.mobile.player.PipController
+import com.idlix.mobile.player.PlaybackService
+import com.idlix.mobile.player.PlayerFilters
 import com.idlix.mobile.ui.screens.detail.NextEpisodeInfo
 import com.idlix.mobile.ui.theme.BackgroundElevated
 import com.idlix.mobile.ui.theme.IdlixRed
@@ -105,6 +111,7 @@ fun MobilePlayerView(
     onPlayClick: () -> Unit = {},
     onToggleFullscreen: () -> Unit,
     onOpenSubtitlePicker: () -> Unit,
+    onLockChange: (Boolean) -> Unit = {},
     onBackClick: () -> Unit,
     onPlayNextEpisode: () -> Unit,
     onDismissNextEpisode: () -> Unit,
@@ -116,11 +123,17 @@ fun MobilePlayerView(
     val scope = rememberCoroutineScope()
     val isInPipMode by PipController.isInPipMode.collectAsState()
     val appearance by PlayerAppearanceStore.appearance.collectAsState()
+    val playbackSpeed by PlayerSettingsStore.playbackSpeed.collectAsState()
+    val backgroundPlayEnabled by PlayerSettingsStore.backgroundPlayEnabled.collectAsState()
+    val pipButtonEnabled by PlayerSettingsStore.pipButtonEnabled.collectAsState()
+    val matchRefreshRate by PlayerSettingsStore.matchRefreshRate.collectAsState()
 
     var showControls by remember { mutableStateOf(true) }
+    var isLocked by remember { mutableStateOf(false) }
     var currentPosMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var isPlaying by remember { mutableStateOf(true) }
+    var playerTracks by remember { mutableStateOf<Tracks?>(null) }
 
     // Gestures feedback state
     var brightnessIndicator by remember { mutableStateOf<Float?>(null) }
@@ -129,14 +142,27 @@ fun MobilePlayerView(
 
     var userInteractionCount by remember { mutableIntStateOf(0) }
     var activePlayer by remember { mutableStateOf<ExoPlayer?>(null) }
-    var playbackSpeed by remember { mutableStateOf(PlaybackSpeed.NORMAL) }
-    var isSpeedPickerVisible by remember { mutableStateOf(false) }
+
+    var lastRefreshRateKey by remember { mutableStateOf<Triple<Float, Boolean, Boolean>?>(null) }
+    var lastRefreshRateApplied by remember { mutableStateOf<Float?>(null) }
+
+    val supportedRates = remember(context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                context.display?.supportedModes?.map { it.refreshRate } ?: emptyList()
+            } catch (_: Exception) {
+                emptyList()
+            }
+        } else {
+            emptyList()
+        }
+    }
 
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
 
     // Auto-hide controls after 5 seconds of inactivity
-    LaunchedEffect(showControls, isPlaying, userInteractionCount, isSpeedPickerVisible) {
-        if (showControls && isPlaying && !isSpeedPickerVisible) {
+    LaunchedEffect(showControls, isPlaying, userInteractionCount) {
+        if (showControls && isPlaying) {
             delay(5000)
             showControls = false
         }
@@ -158,7 +184,7 @@ fun MobilePlayerView(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(12.dp)
-                    .size(36.dp)
+                    .size(48.dp)
                     .background(Color.Black.copy(alpha = 0.5f), CircleShape)
             ) {
                 Icon(
@@ -253,13 +279,15 @@ fun MobilePlayerView(
 
                 ExoPlayer.Builder(context, renderersFactory)
                     .setLoadControl(loadControl)
+                    .setWakeMode(C.WAKE_MODE_LOCAL)
                     .build().apply {
                         val activeSub = if (isSubtitleEnabled) selectedSubtitle else null
                         val mediaSource = MediaSourceHelper.buildMediaSource(
                             context = context,
                             masterUrl = resolvedStream.hlsMasterUrl,
                             sub = activeSub,
-                            httpDataSourceFactory = httpDataSourceFactory
+                            httpDataSourceFactory = httpDataSourceFactory,
+                            title = title
                         )
                         setMediaSource(mediaSource)
 
@@ -275,10 +303,14 @@ fun MobilePlayerView(
                         if (initialPositionMs > 0L) {
                             seekTo(initialPositionMs)
                         }
+                        playbackParameters = PlaybackParameters(playbackSpeed)
                         playWhenReady = true
                     }
             }
 
+            LaunchedEffect(exoPlayer, playbackSpeed) {
+                exoPlayer.playbackParameters = PlaybackParameters(playbackSpeed)
+            }
             // Subtitle track updates without recreating ExoPlayer instance
             LaunchedEffect(selectedSubtitle, isSubtitleEnabled) {
                 try {
@@ -289,7 +321,8 @@ fun MobilePlayerView(
                         context = context,
                         masterUrl = resolvedStream.hlsMasterUrl,
                         sub = currentTrack,
-                        httpDataSourceFactory = httpDataSourceFactory
+                        httpDataSourceFactory = httpDataSourceFactory,
+                        title = title
                     )
                     exoPlayer.setMediaSource(newSource, currentPos)
                     val selector = exoPlayer.trackSelectionParameters.buildUpon()
@@ -308,21 +341,43 @@ fun MobilePlayerView(
                 } catch (_: Exception) {}
             }
 
-            LaunchedEffect(exoPlayer) {
+            LaunchedEffect(exoPlayer, backgroundPlayEnabled) {
                 activePlayer = exoPlayer
+                playerTracks = exoPlayer.currentTracks
+                if (backgroundPlayEnabled) {
+                    PlaybackService.attach(
+                        context = context,
+                        player = exoPlayer,
+                        onSkipToNext = onPlayNextEpisode,
+                        onSkipToPrevious = { exoPlayer.seekTo(0L) }
+                    )
+                } else {
+                    PlaybackService.detach(exoPlayer)
+                }
             }
 
-            LaunchedEffect(exoPlayer, playbackSpeed) {
-                exoPlayer.setPlaybackSpeed(playbackSpeed.speed)
+            LaunchedEffect(isPlaying, activePlayer, backgroundPlayEnabled) {
+                val player = activePlayer
+                if (player == null) return@LaunchedEffect
+                if (isPlaying && backgroundPlayEnabled) {
+                    PlaybackService.attach(
+                        context = context,
+                        player = player,
+                        onSkipToNext = onPlayNextEpisode,
+                        onSkipToPrevious = { player.seekTo(0L) }
+                    )
+                } else if (!backgroundPlayEnabled) {
+                    PlaybackService.detach(player)
+                }
             }
 
-            // Sync current position and periodically record progress
             LaunchedEffect(exoPlayer) {
                 var lastSavedPos = 0L
                 while (true) {
                     currentPosMs = exoPlayer.currentPosition
                     durationMs = exoPlayer.duration.coerceAtLeast(0L)
                     isPlaying = exoPlayer.isPlaying
+                    videoFps = exoPlayer.videoFormat?.frameRate ?: 0f
                     if (Math.abs(currentPosMs - lastSavedPos) >= 5000L && durationMs > 0) {
                         onSaveProgress(currentPosMs, durationMs)
                         lastSavedPos = currentPosMs
@@ -354,6 +409,10 @@ fun MobilePlayerView(
                     } catch (_: Exception) {}
                     PipController.isPlaybackActive = false
                     activePlayer = null
+                    playerTracks = null
+                    lastRefreshRateKey = null
+                    lastRefreshRateApplied = null
+                    PlaybackService.detach(exoPlayer)
                     exoPlayer.release()
                 }
             }
@@ -363,7 +422,7 @@ fun MobilePlayerView(
             // ExoPlayer AndroidView
             AndroidView(
                 factory = { ctx ->
-                    PlayerView(ctx).apply {
+                    val playerView = PlayerFilters.createPlayerView(ctx).apply {
                         player = exoPlayer
                         useController = false
                         keepScreenOn = true
@@ -375,6 +434,20 @@ fun MobilePlayerView(
                 update = { view ->
                     view.setBackgroundColor(appearance.backgroundColor)
                     view.setShutterBackgroundColor(appearance.backgroundColor)
+                    val refreshKey = Triple(videoFps, isFullscreen, matchRefreshRate)
+                    if (isFullscreen && matchRefreshRate && videoFps > 0f) {
+                        if (lastRefreshRateKey != refreshKey) {
+                            lastRefreshRateApplied =
+                                PlayerFilters.applyRefreshRate(playerView, videoFps, supportedRates)
+                            lastRefreshRateKey = refreshKey
+                        }
+                    } else {
+                        if (lastRefreshRateApplied != null) {
+                            PlayerFilters.clearRefreshRate(playerView)
+                            lastRefreshRateApplied = null
+                        }
+                        lastRefreshRateKey = null
+                    }
                 },
                 modifier = Modifier.fillMaxSize()
             )
@@ -471,6 +544,17 @@ fun MobilePlayerView(
                     isFullscreen = isFullscreen,
                     isSubtitleEnabled = isSubtitleEnabled,
                     playbackSpeed = playbackSpeed,
+                    onPlaybackSpeedChange = { speed ->
+                        PlayerSettingsStore.setPlaybackSpeed(PlaybackSpeed.clamp(speed))
+                        userInteractionCount++
+                    },
+                    isLocked = isLocked,
+                    onToggleLock = {
+                        isLocked = !isLocked
+                        showControls = !isLocked
+                        onLockChange(isLocked)
+                        userInteractionCount++
+                    },
                     nextEpisode = nextEpisode,
                     isNextEpisodeDismissed = isNextEpisodeDismissed,
                     brightnessIndicator = brightnessIndicator,
@@ -490,29 +574,16 @@ fun MobilePlayerView(
                         userInteractionCount++
                     },
                     onToggleFullscreen = onToggleFullscreen,
-                    onOpenSubtitlePicker = onOpenSubtitlePicker,
-                    onOpenSpeedPicker = {
-                        isSpeedPickerVisible = true
+                    onEnterPip = {
+                        context.findActivity()?.let { PipController.enterPip(it) }
                         userInteractionCount++
                     },
+                    onOpenSubtitlePicker = onOpenSubtitlePicker,
                     onBackClick = onBackClick,
                     onPlayNextEpisode = onPlayNextEpisode,
                     onDismissNextEpisode = onDismissNextEpisode,
+                    pipButtonEnabled = pipButtonEnabled,
                     onUserInteraction = { userInteractionCount++ }
-                )
-
-                PlaybackSpeedModalBottomSheet(
-                    isVisible = isSpeedPickerVisible,
-                    currentSpeed = playbackSpeed,
-                    onSelectSpeed = { selected ->
-                        playbackSpeed = selected
-                        isSpeedPickerVisible = false
-                        userInteractionCount++
-                    },
-                    onDismiss = {
-                        isSpeedPickerVisible = false
-                        userInteractionCount++
-                    }
                 )
             }
         } else {
@@ -558,7 +629,7 @@ fun MobilePlayerView(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(12.dp)
-                        .size(36.dp)
+                        .size(48.dp)
                         .background(Color.Black.copy(alpha = 0.5f), CircleShape)
                 ) {
                     Icon(

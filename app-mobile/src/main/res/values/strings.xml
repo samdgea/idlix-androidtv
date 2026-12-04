@@ -311,4 +311,13 @@
     <string name="speed_slow">0.5x (Slow)</string>
     <string name="speed_normal">1x (Normal)</string>
     <string name="speed_fast">2x (Fast)</string>
+    <string name="playback_speed_custom">Custom speed</string>
+    <string name="playback_speed_hint">Enter a speed from 0.25 to 5</string>
+    <string name="playback_speed_invalid">Enter a number from 0.25 to 5</string>
+    <string name="picture_in_picture">Picture in Picture</string>
+    <string name="media_playback_channel">Media playback</string>
+    <string name="lock_player">Lock player</string>
+    <string name="unlock_player">Unlock player</string>
+    <string name="player_locked">Player locked</string>
+    <string name="player_locked_hint">Controls are locked. Tap the unlock button to use them again.</string>
 </resources>

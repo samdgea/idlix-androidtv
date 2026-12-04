@@ -194,7 +194,7 @@ fun SearchScreen(
                         posterUrl = item.fullPosterUrl,
                         rating = item.voteAverage?.toDoubleOrNull(),
                         quality = item.quality,
-                        width = 110.dp,
+                        width = null,
                         onClick = { onNavigateToDetail(type, item.slug) }
                     )
                 }

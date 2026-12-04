@@ -311,4 +311,13 @@
     <string name="speed_slow">0.5x (Lambat)</string>
     <string name="speed_normal">1x (Normal)</string>
     <string name="speed_fast">2x (Cepat)</string>
+    <string name="playback_speed_custom">Kecepatan kustom</string>
+    <string name="playback_speed_hint">Masukkan kecepatan 0,25 sampai 5</string>
+    <string name="playback_speed_invalid">Masukkan angka 0,25 sampai 5</string>
+    <string name="picture_in_picture">Gambar dalam Gambar</string>
+    <string name="media_playback_channel">Pemutaran media</string>
+    <string name="lock_player">Kunci pemutar</string>
+    <string name="unlock_player">Buka kunci pemutar</string>
+    <string name="player_locked">Pemutar terkunci</string>
+    <string name="player_locked_hint">Kontrol terkunci. Ketuk tombol buka kunci untuk menggunakannya lagi.</string>
 </resources>
