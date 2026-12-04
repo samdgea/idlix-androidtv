@@ -320,4 +320,26 @@
     <string name="unlock_player">Unlock player</string>
     <string name="player_locked">Player locked</string>
     <string name="player_locked_hint">Controls are locked. Tap the unlock button to use them again.</string>
+    <string name="player_options">Player options</string>
+    <string name="quality">Quality</string>
+    <string name="quality_auto">Auto</string>
+    <string name="quality_unavailable">Quality list unavailable for this stream</string>
+    <string name="audio_track">Audio track</string>
+    <string name="audio_track_default">System default</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+    <string name="jump_to_time">Jump to time</string>
+    <string name="jump_to_time_hint">mm:ss or hh:mm:ss</string>
+    <string name="jump_to_time_invalid">Enter a time within the video length</string>
+    <string name="aspect_ratio">Aspect ratio</string>
+    <string name="aspect_original">Original</string>
+    <string name="aspect_stretch">Stretch</string>
+    <string name="video_info">Video info</string>
+    <string name="video_info_resolution">Resolution</string>
+    <string name="video_info_codec">Codec</string>
+    <string name="video_info_bitrate">Bitrate</string>
+    <string name="video_info_frame_rate">Frame rate</string>
+    <string name="video_info_audio">Audio</string>
+    <string name="video_info_duration">Duration</string>
+    <string name="video_info_unavailable">Video info is not available for this stream</string>
 </resources>

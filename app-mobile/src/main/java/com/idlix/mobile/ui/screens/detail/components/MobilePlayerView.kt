@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -57,22 +58,30 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.common.TrackGroup
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.idlix.data.api.ApiClient
 import com.idlix.data.model.ResolvedPlayback
 import com.idlix.data.model.SubtitleTrack
 import com.idlix.data.local.PlayerAppearanceStore
 import com.idlix.data.local.PlayerSettingsStore
 import com.idlix.data.player.PlaybackSpeed
+import com.idlix.data.player.VideoInfo
 import com.idlix.player.ui.SubtitleOverlay
 import com.idlix.player.ui.rememberPlayerCues
 import com.idlix.mobile.R
+import com.idlix.mobile.download.HlsQualityOptions
+import com.idlix.mobile.download.HlsVariantOption
 import com.idlix.mobile.player.MediaSourceHelper
 import com.idlix.mobile.player.PipController
 import com.idlix.mobile.player.PlaybackService
@@ -82,14 +91,110 @@ import com.idlix.mobile.ui.theme.BackgroundElevated
 import com.idlix.mobile.ui.theme.IdlixRed
 import com.idlix.mobile.ui.theme.TextMuted
 import com.idlix.mobile.ui.theme.TextWhite
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 
 tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+private const val MAX_MASTER_PLAYLIST_BYTES = 1_048_576
+
+private suspend fun fetchQualityOptions(masterUrl: String): List<HlsVariantOption> =
+    withContext(Dispatchers.IO) {
+        try {
+            val connection = URL(masterUrl).openConnection() as HttpURLConnection
+            connection.connectTimeout = 10_000
+            connection.readTimeout = 10_000
+            connection.setRequestProperty(
+                "User-Agent",
+                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36"
+            )
+            val origin = ApiClient.getOrigin()
+            connection.setRequestProperty("Referer", "$origin/")
+            connection.setRequestProperty("Origin", origin)
+            try {
+                if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                    return@withContext emptyList()
+                }
+                val bytes = connection.inputStream.use { stream ->
+                    val out = ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val read = stream.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        if (total > MAX_MASTER_PLAYLIST_BYTES) {
+                            return@withContext emptyList()
+                        }
+                        out.write(buffer, 0, read)
+                    }
+                    out.toByteArray()
+                }
+                HlsQualityOptions.listVariants(String(bytes, Charsets.UTF_8))
+            } finally {
+                connection.disconnect()
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+private fun selectedTrackFormat(tracks: Tracks?, trackType: Int): Format? {
+    if (tracks == null) return null
+    for (group in tracks.groups) {
+        if (group.type != trackType || !group.isSelected) continue
+        for (index in 0 until group.length) {
+            if (group.isTrackSelected(index)) return group.getTrackFormat(index)
+        }
+        if (group.length > 0) return group.getTrackFormat(0)
+    }
+    return null
+}
+
+private fun supportedVideoTrack(tracks: Tracks?, height: Int): Pair<TrackGroup, Int>? {
+    if (tracks == null || height <= 0) return null
+    for (group in tracks.groups) {
+        if (group.type != C.TRACK_TYPE_VIDEO) continue
+        for (index in 0 until group.length) {
+            if (group.getTrackFormat(index).height == height &&
+                group.getTrackSupport(index) == C.FORMAT_HANDLED
+            ) {
+                return group.mediaTrackGroup to index
+            }
+        }
+    }
+    return null
+}
+
+private fun buildAudioOptions(tracks: Tracks?): List<AudioTrackOption> {
+    if (tracks == null) return emptyList()
+    val options = mutableListOf<AudioTrackOption>()
+    for (group in tracks.groups) {
+        if (group.type != C.TRACK_TYPE_AUDIO) continue
+        for (index in 0 until group.length) {
+            val format = group.getTrackFormat(index)
+            val label = format.label?.takeIf { it.isNotBlank() }
+                ?: format.language?.takeIf { it.isNotBlank() }?.uppercase()
+                ?: "Audio ${options.size + 1}"
+            options += AudioTrackOption(
+                trackGroup = group.mediaTrackGroup,
+                trackIndex = index,
+                language = format.language,
+                label = label
+            )
+        }
+    }
+    return options
 }
 
 @OptIn(UnstableApi::class)
@@ -124,6 +229,8 @@ fun MobilePlayerView(
     val isInPipMode by PipController.isInPipMode.collectAsState()
     val appearance by PlayerAppearanceStore.appearance.collectAsState()
     val playbackSpeed by PlayerSettingsStore.playbackSpeed.collectAsState()
+    val qualityHeight by PlayerSettingsStore.qualityHeight.collectAsState()
+    val audioLanguage by PlayerSettingsStore.audioLanguage.collectAsState()
     val backgroundPlayEnabled by PlayerSettingsStore.backgroundPlayEnabled.collectAsState()
     val pipButtonEnabled by PlayerSettingsStore.pipButtonEnabled.collectAsState()
     val matchRefreshRate by PlayerSettingsStore.matchRefreshRate.collectAsState()
@@ -133,16 +240,22 @@ fun MobilePlayerView(
     var currentPosMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var isPlaying by remember { mutableStateOf(true) }
+    var isMuted by remember { mutableStateOf(false) }
+    var volumeBeforeMute by remember { mutableFloatStateOf(1f) }
     var playerTracks by remember { mutableStateOf<Tracks?>(null) }
+    var qualityOptions by remember { mutableStateOf<List<HlsVariantOption>>(emptyList()) }
 
     // Gestures feedback state
     var brightnessIndicator by remember { mutableStateOf<Float?>(null) }
     var volumeIndicator by remember { mutableStateOf<Float?>(null) }
     var doubleTapSeekFeedback by remember { mutableStateOf<Int?>(null) }
+    var aspectMode by remember { mutableStateOf(PlayerAspectMode.ORIGINAL) }
 
     var userInteractionCount by remember { mutableIntStateOf(0) }
     var activePlayer by remember { mutableStateOf<ExoPlayer?>(null) }
 
+    var videoFps by remember { mutableFloatStateOf(0f) }
+    var subtitleEffectHasRun by remember { mutableStateOf(false) }
     var lastRefreshRateKey by remember { mutableStateOf<Triple<Float, Boolean, Boolean>?>(null) }
     var lastRefreshRateApplied by remember { mutableStateOf<Float?>(null) }
 
@@ -297,6 +410,11 @@ fun MobilePlayerView(
                             .setPreferredTextLanguage(targetLang)
                             .setSelectUndeterminedTextLanguage(true)
                             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !isSubtitleEnabled)
+                            .setPreferredAudioLanguage(audioLanguage)
+                            .setMaxVideoSize(
+                                Int.MAX_VALUE,
+                                if (qualityHeight > 0) qualityHeight else Int.MAX_VALUE
+                            )
                             .build()
 
                         prepare()
@@ -311,8 +429,50 @@ fun MobilePlayerView(
             LaunchedEffect(exoPlayer, playbackSpeed) {
                 exoPlayer.playbackParameters = PlaybackParameters(playbackSpeed)
             }
+
+            // The cap alone only constrains ABR, so without the track override ABR could still sit on 720p with 1080p selected.
+            LaunchedEffect(exoPlayer, qualityHeight, playerTracks) {
+                val selector = exoPlayer.trackSelectionParameters.buildUpon()
+                    .setMaxVideoSize(
+                        Int.MAX_VALUE,
+                        if (qualityHeight > 0) qualityHeight else Int.MAX_VALUE
+                    )
+                if (qualityHeight > 0) {
+                    val track = supportedVideoTrack(playerTracks, qualityHeight)
+                    if (track != null) {
+                        selector.setOverrideForType(
+                            TrackSelectionOverride(track.first, track.second)
+                        )
+                    } else {
+                        selector.clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                    }
+                } else {
+                    selector.clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+                }
+                exoPlayer.trackSelectionParameters = selector.build()
+            }
+
+            LaunchedEffect(exoPlayer, audioLanguage) {
+                exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters.buildUpon()
+                    .setPreferredAudioLanguage(audioLanguage)
+                    .build()
+            }
+
+            LaunchedEffect(exoPlayer, isMuted, volumeBeforeMute) {
+                exoPlayer.volume = if (isMuted) 0f else volumeBeforeMute
+            }
+
+            LaunchedEffect(resolvedStream.hlsMasterUrl) {
+                qualityOptions = fetchQualityOptions(resolvedStream.hlsMasterUrl)
+            }
+
             // Subtitle track updates without recreating ExoPlayer instance
             LaunchedEffect(selectedSubtitle, isSubtitleEnabled) {
+                if (!subtitleEffectHasRun) {
+                    subtitleEffectHasRun = true
+                    return@LaunchedEffect
+                }
+                delay(300)
                 try {
                     val currentTrack = if (isSubtitleEnabled) selectedSubtitle else null
                     val wasPlaying = exoPlayer.isPlaying
@@ -419,7 +579,7 @@ fun MobilePlayerView(
 
             val cues by rememberPlayerCues(exoPlayer)
 
-            // ExoPlayer AndroidView
+            // The ratio must live on the wrapper: PlayerView has no setAspectRatio in Media3 1.5.1 and its internal frame ratio is overwritten on every video-size change.
             AndroidView(
                 factory = { ctx ->
                     val playerView = PlayerFilters.createPlayerView(ctx).apply {
@@ -430,10 +590,27 @@ fun MobilePlayerView(
                         setShutterBackgroundColor(appearance.backgroundColor)
                         subtitleView?.visibility = android.view.View.GONE
                     }
+                    AspectRatioFrameLayout(ctx).apply {
+                        addView(
+                            playerView,
+                            ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            )
+                        )
+                    }
                 },
                 update = { view ->
-                    view.setBackgroundColor(appearance.backgroundColor)
-                    view.setShutterBackgroundColor(appearance.backgroundColor)
+                    val playerView = view.getChildAt(0) as PlayerView
+                    playerView.setBackgroundColor(appearance.backgroundColor)
+                    playerView.setShutterBackgroundColor(appearance.backgroundColor)
+                    playerView.resizeMode = if (aspectMode == PlayerAspectMode.STRETCH) {
+                        AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    } else {
+                        AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    }
+                    view.setAspectRatio(aspectMode.ratio ?: 0f)
+                    view.resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     val refreshKey = Triple(videoFps, isFullscreen, matchRefreshRate)
                     if (isFullscreen && matchRefreshRate && videoFps > 0f) {
                         if (lastRefreshRateKey != refreshKey) {
@@ -533,6 +710,28 @@ fun MobilePlayerView(
                         }
                 )
 
+                val videoInfoData = remember(playerTracks, durationMs) {
+                    val videoFormat = selectedTrackFormat(playerTracks, C.TRACK_TYPE_VIDEO)
+                    val audioFormat = selectedTrackFormat(playerTracks, C.TRACK_TYPE_AUDIO)
+                    val videoSize = exoPlayer.videoSize
+                    val width = videoFormat?.width?.takeIf { it > 0 }
+                        ?: videoSize.width.takeIf { it > 0 } ?: 0
+                    val height = videoFormat?.height?.takeIf { it > 0 }
+                        ?: videoSize.height.takeIf { it > 0 } ?: 0
+                    VideoInfo.build(
+                        width = width,
+                        height = height,
+                        codec = videoFormat?.codecs?.takeIf { it.isNotBlank() }
+                            ?: videoFormat?.sampleMimeType?.substringAfter('/')?.takeIf { it.isNotBlank() },
+                        bitrateBps = videoFormat?.bitrate ?: 0,
+                        frameRateFps = videoFormat?.frameRate ?: 0f,
+                        audioCodec = audioFormat?.codecs?.takeIf { it.isNotBlank() }
+                            ?: audioFormat?.sampleMimeType?.substringAfter('/')?.takeIf { it.isNotBlank() },
+                        audioLanguage = audioFormat?.language,
+                        durationMs = durationMs
+                    )
+                }
+
                 // Overlay Controls & HUDs
                 MobilePlayerOverlay(
                     showControls = showControls,
@@ -546,6 +745,37 @@ fun MobilePlayerView(
                     playbackSpeed = playbackSpeed,
                     onPlaybackSpeedChange = { speed ->
                         PlayerSettingsStore.setPlaybackSpeed(PlaybackSpeed.clamp(speed))
+                        userInteractionCount++
+                    },
+                    qualityOptions = qualityOptions,
+                    selectedQualityHeight = qualityHeight,
+                    onQualitySelected = { height ->
+                        PlayerSettingsStore.setQualityHeight(height)
+                        userInteractionCount++
+                    },
+                    audioOptions = remember(playerTracks) { buildAudioOptions(playerTracks) },
+                    selectedAudioLanguage = audioLanguage,
+                    onAudioSelected = { choice ->
+                        val selector = exoPlayer.trackSelectionParameters.buildUpon()
+                        if (choice == null) {
+                            selector.clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+                            PlayerSettingsStore.setAudioLanguage(null)
+                        } else {
+                            selector.setOverrideForType(
+                                TrackSelectionOverride(choice.trackGroup, choice.trackIndex)
+                            )
+                            PlayerSettingsStore.setAudioLanguage(choice.language)
+                        }
+                        exoPlayer.trackSelectionParameters = selector.build()
+                        userInteractionCount++
+                    },
+                    isMuted = isMuted,
+                    onToggleMute = {
+                        if (!isMuted) {
+                            val currentVolume = exoPlayer.volume
+                            volumeBeforeMute = if (currentVolume > 0f) currentVolume else 1f
+                        }
+                        isMuted = !isMuted
                         userInteractionCount++
                     },
                     isLocked = isLocked,
@@ -582,7 +812,13 @@ fun MobilePlayerView(
                     onBackClick = onBackClick,
                     onPlayNextEpisode = onPlayNextEpisode,
                     onDismissNextEpisode = onDismissNextEpisode,
+                    aspectMode = aspectMode,
+                    onAspectSelected = {
+                        aspectMode = it
+                        userInteractionCount++
+                    },
                     pipButtonEnabled = pipButtonEnabled,
+                    videoInfo = videoInfoData,
                     onUserInteraction = { userInteractionCount++ }
                 )
             }

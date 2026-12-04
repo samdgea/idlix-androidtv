@@ -320,4 +320,26 @@
     <string name="unlock_player">Buka kunci pemutar</string>
     <string name="player_locked">Pemutar terkunci</string>
     <string name="player_locked_hint">Kontrol terkunci. Ketuk tombol buka kunci untuk menggunakannya lagi.</string>
+    <string name="player_options">Opsi pemutar</string>
+    <string name="quality">Kualitas</string>
+    <string name="quality_auto">Otomatis</string>
+    <string name="quality_unavailable">Daftar kualitas tidak tersedia untuk stream ini</string>
+    <string name="audio_track">Trek audio</string>
+    <string name="audio_track_default">Bawaan sistem</string>
+    <string name="mute">Bisukan</string>
+    <string name="unmute">Bunyikan</string>
+    <string name="jump_to_time">Lompat ke waktu</string>
+    <string name="jump_to_time_hint">mm:ss atau hh:mm:ss</string>
+    <string name="jump_to_time_invalid">Masukkan waktu dalam durasi video</string>
+    <string name="aspect_ratio">Rasio aspek</string>
+    <string name="aspect_original">Asli</string>
+    <string name="aspect_stretch">Regang</string>
+    <string name="video_info">Info video</string>
+    <string name="video_info_resolution">Resolusi</string>
+    <string name="video_info_codec">Codec</string>
+    <string name="video_info_bitrate">Bitrate</string>
+    <string name="video_info_frame_rate">Frame rate</string>
+    <string name="video_info_audio">Audio</string>
+    <string name="video_info_duration">Durasi</string>
+    <string name="video_info_unavailable">Info video tidak tersedia untuk stream ini</string>
 </resources>

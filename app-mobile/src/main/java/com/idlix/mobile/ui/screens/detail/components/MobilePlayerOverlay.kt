@@ -4,12 +4,18 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
+import androidx.media3.common.TrackGroup
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -47,6 +53,8 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -76,12 +84,31 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.idlix.data.player.JumpToTime
 import com.idlix.data.player.PlaybackSpeed
+import com.idlix.data.player.VideoInfo
 import com.idlix.mobile.R
+import com.idlix.mobile.download.HlsVariantOption
 import com.idlix.mobile.ui.screens.detail.NextEpisodeInfo
 import com.idlix.mobile.ui.theme.IdlixRed
 import com.idlix.mobile.ui.theme.TextMuted
 import com.idlix.mobile.ui.theme.TextWhite
+
+data class AudioTrackOption(
+    val trackGroup: TrackGroup,
+    val trackIndex: Int,
+    val language: String?,
+    val label: String
+)
+
+enum class PlayerAspectMode(val ratio: Float?) {
+    ORIGINAL(null),
+    RATIO_4_3(4f / 3f),
+    RATIO_16_9(16f / 9f),
+    RATIO_21_9(21f / 9f),
+    STRETCH(null)
+}
+
 
 @Composable
 fun MobilePlayerOverlay(
@@ -95,6 +122,14 @@ fun MobilePlayerOverlay(
     isSubtitleEnabled: Boolean,
     playbackSpeed: Float = 1.0f,
     onPlaybackSpeedChange: (Float) -> Unit = {},
+    qualityOptions: List<HlsVariantOption> = emptyList(),
+    selectedQualityHeight: Int = 0,
+    onQualitySelected: (Int) -> Unit = {},
+    audioOptions: List<AudioTrackOption> = emptyList(),
+    selectedAudioLanguage: String? = null,
+    onAudioSelected: (AudioTrackOption?) -> Unit = {},
+    isMuted: Boolean = false,
+    onToggleMute: () -> Unit = {},
     isLocked: Boolean = false,
     onToggleLock: () -> Unit = {},
     nextEpisode: NextEpisodeInfo?,
@@ -112,12 +147,18 @@ fun MobilePlayerOverlay(
     onPlayNextEpisode: () -> Unit,
     onDismissNextEpisode: () -> Unit,
     onUserInteraction: () -> Unit,
+    aspectMode: PlayerAspectMode = PlayerAspectMode.ORIGINAL,
+    onAspectSelected: (PlayerAspectMode) -> Unit = {},
     pipButtonEnabled: Boolean = true,
+    videoInfo: VideoInfo.Data? = null,
     modifier: Modifier = Modifier
 ) {
     var isScrubbing by remember { mutableStateOf(false) }
     var scrubPositionMs by remember { mutableFloatStateOf(0f) }
     var showSpeedMenu by remember { mutableStateOf(false) }
+    var showPlayerOptions by remember { mutableStateOf(false) }
+    var showJumpDialog by remember { mutableStateOf(false) }
+    var showVideoInfoDialog by remember { mutableStateOf(false) }
 
     val effectivePos = (if (isScrubbing) scrubPositionMs.toLong() else currentPositionMs)
         .coerceIn(0L, durationMs.coerceAtLeast(0L))
@@ -205,16 +246,17 @@ fun MobilePlayerOverlay(
                     }
 
                     IconButton(
-                        onClick = { onSeekBy(-10_000L) },
-                        modifier = Modifier
-                            .size(46.dp)
-                            .background(Color.Black.copy(alpha = 0.4f), CircleShape)
+                        onClick = {
+                            showPlayerOptions = true
+                            onUserInteraction()
+                        },
+                        modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Replay10,
-                            contentDescription = stringResource(R.string.rewind_10s),
+                            imageVector = Icons.Default.Tune,
+                            contentDescription = stringResource(R.string.player_options),
                             tint = Color.White,
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
 
@@ -284,6 +326,27 @@ fun MobilePlayerOverlay(
                             )
                         }
                     }
+
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(
+                            onClick = {
+                                showJumpDialog = true
+                                onUserInteraction()
+                            },
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(Color.Black.copy(alpha = 0.4f), CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Schedule,
+                                contentDescription = stringResource(R.string.jump_to_time),
+                                tint = Color.White,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                     }
                 }
 
@@ -414,6 +477,21 @@ fun MobilePlayerOverlay(
                             }
 
                             IconButton(
+                                onClick = {
+                                    onToggleMute()
+                                    onUserInteraction()
+                                },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isMuted) Icons.Default.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                                    contentDescription = if (isMuted) stringResource(R.string.unmute) else stringResource(R.string.mute),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+
+                            IconButton(
                                 onClick = onToggleFullscreen,
                                 modifier = Modifier.size(48.dp)
                             ) {
@@ -502,6 +580,54 @@ fun MobilePlayerOverlay(
                 onDismiss = { showSpeedMenu = false }
             )
         }
+
+        if (showPlayerOptions && !isLocked) {
+            PlayerOptionsDialog(
+                qualityOptions = qualityOptions,
+                selectedQualityHeight = selectedQualityHeight,
+                onQualitySelected = { height ->
+                    showPlayerOptions = false
+                    onQualitySelected(height)
+                },
+                audioOptions = audioOptions,
+                selectedAudioLanguage = selectedAudioLanguage,
+                onAudioSelected = { choice ->
+                    showPlayerOptions = false
+                    onAudioSelected(choice)
+                },
+                aspectMode = aspectMode,
+                onAspectSelected = { mode ->
+                    showPlayerOptions = false
+                    onAspectSelected(mode)
+                },
+                onShowVideoInfo = {
+                    showPlayerOptions = false
+                    showVideoInfoDialog = true
+                },
+                onDismiss = { showPlayerOptions = false }
+            )
+        }
+
+        if (showVideoInfoDialog && !isLocked) {
+            VideoInfoDialog(
+                videoInfo = videoInfo,
+                onDismiss = { showVideoInfoDialog = false }
+            )
+        }
+
+        if (showJumpDialog && !isLocked) {
+            JumpToTimeDialog(
+                durationMs = durationMs,
+                currentPositionMs = currentPositionMs,
+                onJumpTo = { targetMs ->
+                    showJumpDialog = false
+                    onSeekTo(targetMs)
+                    onUserInteraction()
+                },
+                onDismiss = { showJumpDialog = false }
+            )
+        }
+
         // HUD: Brightness Indicator (Left)
         if (brightnessIndicator != null) {
             Box(
@@ -818,6 +944,302 @@ private fun PlaybackSpeedMenu(
             }
         }
     )
+}
+
+@Composable
+private fun PlayerOptionsDialog(
+    qualityOptions: List<HlsVariantOption>,
+    selectedQualityHeight: Int,
+    onQualitySelected: (Int) -> Unit,
+    audioOptions: List<AudioTrackOption>,
+    selectedAudioLanguage: String?,
+    onAudioSelected: (AudioTrackOption?) -> Unit,
+    aspectMode: PlayerAspectMode,
+    onAspectSelected: (PlayerAspectMode) -> Unit,
+    onShowVideoInfo: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.player_options),
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    text = stringResource(R.string.quality),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                OptionRow(
+                    label = stringResource(R.string.quality_auto),
+                    isSelected = selectedQualityHeight == 0,
+                    onClick = { onQualitySelected(0) }
+                )
+                for (option in qualityOptions) {
+                    OptionRow(
+                        label = option.label,
+                        isSelected = selectedQualityHeight == option.height,
+                        onClick = { onQualitySelected(option.height) }
+                    )
+                }
+                if (qualityOptions.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.quality_unavailable),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.audio_track),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                OptionRow(
+                    label = stringResource(R.string.audio_track_default),
+                    isSelected = selectedAudioLanguage == null,
+                    onClick = { onAudioSelected(null) }
+                )
+                for (option in audioOptions) {
+                    val isSelected = selectedAudioLanguage != null &&
+                        option.language != null &&
+                        option.language.equals(selectedAudioLanguage, ignoreCase = true)
+                    OptionRow(
+                        label = option.label,
+                        isSelected = isSelected,
+                        onClick = { onAudioSelected(option) }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(
+                    text = stringResource(R.string.aspect_ratio),
+                    style = MaterialTheme.typography.labelLarge
+                )
+                val aspectChoices = listOf(
+                    PlayerAspectMode.ORIGINAL to stringResource(R.string.aspect_original),
+                    PlayerAspectMode.RATIO_4_3 to "4:3",
+                    PlayerAspectMode.RATIO_16_9 to "16:9",
+                    PlayerAspectMode.RATIO_21_9 to "21:9",
+                    PlayerAspectMode.STRETCH to stringResource(R.string.aspect_stretch)
+                )
+                for ((mode, label) in aspectChoices) {
+                    OptionRow(
+                        label = label,
+                        isSelected = aspectMode == mode,
+                        onClick = { onAspectSelected(mode) }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clickable { onShowVideoInfo() }
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.video_info),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.Default.Info,
+                        contentDescription = null,
+                        tint = IdlixRed,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.cancel),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun JumpToTimeDialog(
+    durationMs: Long,
+    currentPositionMs: Long,
+    onJumpTo: (Long) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var timeText by remember(currentPositionMs) {
+        mutableStateOf(JumpToTime.format(currentPositionMs))
+    }
+    var showError by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.jump_to_time),
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OutlinedTextField(
+                    value = timeText,
+                    onValueChange = {
+                        timeText = it
+                        showError = false
+                    },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.jump_to_time_hint),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    isError = showError,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (showError) {
+                    Text(
+                        text = stringResource(R.string.jump_to_time_invalid),
+                        color = IdlixRed,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val parsed = JumpToTime.parse(timeText, durationMs)
+                    if (parsed == null) {
+                        showError = true
+                    } else {
+                        onJumpTo(parsed)
+                    }
+                }
+            ) {
+                Text(
+                    text = stringResource(R.string.apply),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.cancel),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun VideoInfoDialog(
+    videoInfo: VideoInfo.Data?,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.video_info),
+                style = MaterialTheme.typography.titleMedium
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (videoInfo == null) {
+                    Text(
+                        text = stringResource(R.string.video_info_unavailable),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextMuted
+                    )
+                } else {
+                    for ((labelRes, value) in listOf(
+                        R.string.video_info_resolution to videoInfo.resolution,
+                        R.string.video_info_codec to videoInfo.codec,
+                        R.string.video_info_bitrate to videoInfo.bitrate,
+                        R.string.video_info_frame_rate to videoInfo.frameRate,
+                        R.string.video_info_audio to videoInfo.audio,
+                        R.string.video_info_duration to videoInfo.duration
+                    )) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(labelRes),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextMuted,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = value,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.cancel),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun OptionRow(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .clickable { onClick() }
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = null,
+                tint = IdlixRed,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
 }
 
 private fun formatDuration(ms: Long): String {
