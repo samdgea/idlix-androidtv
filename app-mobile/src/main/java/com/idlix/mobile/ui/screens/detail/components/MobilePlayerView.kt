@@ -62,6 +62,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
+import com.idlix.data.model.PlaybackSpeed
 import com.idlix.data.model.ResolvedPlayback
 import com.idlix.data.model.SubtitleTrack
 import com.idlix.data.local.PlayerAppearanceStore
@@ -128,12 +129,14 @@ fun MobilePlayerView(
 
     var userInteractionCount by remember { mutableIntStateOf(0) }
     var activePlayer by remember { mutableStateOf<ExoPlayer?>(null) }
+    var playbackSpeed by remember { mutableStateOf(PlaybackSpeed.NORMAL) }
+    var isSpeedPickerVisible by remember { mutableStateOf(false) }
 
     val audioManager = remember { context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager }
 
     // Auto-hide controls after 5 seconds of inactivity
-    LaunchedEffect(showControls, isPlaying, userInteractionCount) {
-        if (showControls && isPlaying) {
+    LaunchedEffect(showControls, isPlaying, userInteractionCount, isSpeedPickerVisible) {
+        if (showControls && isPlaying && !isSpeedPickerVisible) {
             delay(5000)
             showControls = false
         }
@@ -309,6 +312,10 @@ fun MobilePlayerView(
                 activePlayer = exoPlayer
             }
 
+            LaunchedEffect(exoPlayer, playbackSpeed) {
+                exoPlayer.setPlaybackSpeed(playbackSpeed.speed)
+            }
+
             // Sync current position and periodically record progress
             LaunchedEffect(exoPlayer) {
                 var lastSavedPos = 0L
@@ -463,6 +470,7 @@ fun MobilePlayerView(
                     durationMs = durationMs,
                     isFullscreen = isFullscreen,
                     isSubtitleEnabled = isSubtitleEnabled,
+                    playbackSpeed = playbackSpeed,
                     nextEpisode = nextEpisode,
                     isNextEpisodeDismissed = isNextEpisodeDismissed,
                     brightnessIndicator = brightnessIndicator,
@@ -483,10 +491,28 @@ fun MobilePlayerView(
                     },
                     onToggleFullscreen = onToggleFullscreen,
                     onOpenSubtitlePicker = onOpenSubtitlePicker,
+                    onOpenSpeedPicker = {
+                        isSpeedPickerVisible = true
+                        userInteractionCount++
+                    },
                     onBackClick = onBackClick,
                     onPlayNextEpisode = onPlayNextEpisode,
                     onDismissNextEpisode = onDismissNextEpisode,
                     onUserInteraction = { userInteractionCount++ }
+                )
+
+                PlaybackSpeedModalBottomSheet(
+                    isVisible = isSpeedPickerVisible,
+                    currentSpeed = playbackSpeed,
+                    onSelectSpeed = { selected ->
+                        playbackSpeed = selected
+                        isSpeedPickerVisible = false
+                        userInteractionCount++
+                    },
+                    onDismiss = {
+                        isSpeedPickerVisible = false
+                        userInteractionCount++
+                    }
                 )
             }
         } else {

@@ -73,7 +73,7 @@
     <string name="subtitle_on">Subtitle AKTIF</string>
     <string name="subtitle_off">Subtitle NONAKTIF</string>
     <string name="settings">Pengaturan</string>
-    <string name="settings_desc">Konfigurasi Backend API, Subtitle, dan DNS.</string>
+    <string name="settings_desc">Konfigurasi Subtitle, Tampilan Player, dan DNS.</string>
     <string name="backend_api_header">Server Backend API</string>
     <string name="backend_api_desc">Konfigurasi URL endpoint streaming backend API kustom.</string>
     <string name="server_url_label">URL Server</string>
@@ -305,4 +305,10 @@
     <string name="account_logout_others">Keluar Perangkat Lain</string>
     <string name="account_revoke_session">Akhiri</string>
     <string name="account_current_device">Perangkat Ini</string>
+
+    <!-- Kecepatan Pemutaran -->
+    <string name="playback_speed">Kecepatan Pemutaran</string>
+    <string name="speed_slow">0.5x (Lambat)</string>
+    <string name="speed_normal">1x (Normal)</string>
+    <string name="speed_fast">2x (Cepat)</string>
 </resources>

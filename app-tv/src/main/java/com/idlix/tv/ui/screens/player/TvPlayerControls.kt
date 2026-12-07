@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,6 +63,7 @@ import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
+import com.idlix.data.model.PlaybackSpeed
 import com.idlix.tv.R
 import com.idlix.tv.ui.theme.NetflixDarkCard
 import com.idlix.tv.ui.theme.NetflixLightGray
@@ -79,12 +81,14 @@ fun TvPlayerControls(
     durationMs: Long,
     isSubtitleEnabled: Boolean,
     selectedSubtitleLabel: String? = null,
+    playbackSpeed: PlaybackSpeed = PlaybackSpeed.NORMAL,
     onPlayPauseClick: () -> Unit,
     onSeekBackward: () -> Unit,
     onSeekForward: () -> Unit,
     onSeekTo: (Long) -> Unit,
     onToggleSubtitle: () -> Unit,
     onOpenSubtitlePicker: () -> Unit,
+    onOpenSpeedPicker: () -> Unit,
     onScrubbingChanged: ((Boolean) -> Unit)? = null,
     onUserInteraction: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
@@ -513,6 +517,47 @@ fun TvPlayerControls(
                                 }
                                 Text(
                                     text = "Sub: $displayLabel",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        // Playback Speed Picker Button
+                        val isCustomSpeed = playbackSpeed != PlaybackSpeed.NORMAL
+                        Button(
+                            onClick = {
+                                onOpenSpeedPicker()
+                                onUserInteraction?.invoke()
+                            },
+                            colors = ButtonDefaults.colors(
+                                containerColor = if (isCustomSpeed) NetflixRed else NetflixDarkCard,
+                                contentColor = NetflixWhite,
+                                focusedContainerColor = if (isCustomSpeed) Color(0xFFB81D24) else NetflixWhite,
+                                focusedContentColor = if (isCustomSpeed) NetflixWhite else Color.Black
+                            ),
+                            shape = ButtonDefaults.shape(shape = RoundedCornerShape(8.dp)),
+                            scale = ButtonDefaults.scale(focusedScale = 1.08f),
+                            border = ButtonDefaults.border(
+                                focusedBorder = Border(BorderStroke(2.dp, NetflixWhite))
+                            ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
+                            modifier = Modifier
+                                .height(44.dp)
+                                .focusProperties { up = seekBarFocusRequester }
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Speed,
+                                    contentDescription = stringResource(R.string.playback_speed),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = playbackSpeed.shortLabel,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )

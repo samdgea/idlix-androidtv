@@ -2,11 +2,9 @@ package com.idlix.data.api
 
 import android.content.Context
 import android.os.Build
-import com.idlix.data.BuildConfig
 import com.idlix.data.local.AuthSessionStore
 import com.idlix.data.local.PersistentCookieJar
 import com.idlix.data.model.ApiErrorResponse
-import com.idlix.data.model.MovieListResponse
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -36,11 +34,11 @@ import java.util.concurrent.TimeUnit
 
 object ApiClient {
 
-    private const val PREF_KEY_SERVER_URL = "custom_backend_url"
     private const val PREF_KEY_DEVICE_ID = "device_session_id"
     private const val PREF_KEY_REFRESH_RECOVERY = "auth_refresh_recovery"
     private const val CLIENT_VERSION_HEADER_VALUE = "1.9.0"
-    private const val DEFAULT_URL = BuildConfig.BACKEND_API_URL
+    private const val HARDCODED_BASE_URL = "https://z3.idlixku.com/"
+    private const val HARDCODED_ORIGIN = "https://z3.idlixku.com"
 
     val cookieJar = PersistentCookieJar()
     private val refreshLock = Any()
@@ -134,85 +132,11 @@ object ApiClient {
         explicitNulls = false
     }
 
-    @Volatile
-    private var currentBaseUrl: String? = null
+    fun getDefaultUrl(): String = HARDCODED_BASE_URL
 
-    fun getDefaultUrl(): String = if (DEFAULT_URL.endsWith("/")) DEFAULT_URL else "$DEFAULT_URL/"
+    fun getOrigin(): String = HARDCODED_ORIGIN
 
-    fun getOrigin(): String {
-        return try {
-            val httpUrl = getBaseUrl().toHttpUrl()
-            val defaultPort = if (httpUrl.scheme == "https") 443 else 80
-            val portSuffix = if (httpUrl.port != defaultPort) ":${httpUrl.port}" else ""
-            "${httpUrl.scheme}://${httpUrl.host}$portSuffix"
-        } catch (_: Exception) {
-            "https://z3.idlixku.com"
-        }
-    }
-
-    fun getBaseUrl(): String {
-        currentBaseUrl?.let { return it }
-        val saved = try {
-            val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
-            prefs?.getString(PREF_KEY_SERVER_URL, null)?.trim()
-        } catch (_: Exception) {
-            null
-        }
-
-        val url = if (!saved.isNullOrBlank()) {
-            if (saved.endsWith("/")) saved else "$saved/"
-        } else {
-            getDefaultUrl()
-        }
-        currentBaseUrl = url
-        return url
-    }
-
-    fun setBaseUrl(newUrl: String) {
-        val trimmed = newUrl.trim()
-        val formatted = if (trimmed.endsWith("/")) trimmed else "$trimmed/"
-        currentBaseUrl = formatted
-        try {
-            val prefs = applicationContext?.getSharedPreferences("idlix_config", Context.MODE_PRIVATE)
-            prefs?.edit()?.putString(PREF_KEY_SERVER_URL, formatted)?.apply()
-        } catch (_: Exception) {}
-
-        synchronized(this) {
-            _idlixApi = null
-            _majorplayApi = null
-        }
-    }
-
-    suspend fun testBackendConnection(targetUrl: String): Result<String> = withContext(Dispatchers.IO) {
-        val trimmed = targetUrl.trim()
-        if (trimmed.isBlank()) {
-            return@withContext Result.failure(IllegalArgumentException("Server URL cannot be empty"))
-        }
-        val formatted = if (trimmed.endsWith("/")) trimmed else "$trimmed/"
-        val testEndpoint = "${formatted}api/movies?page=1&limit=1"
-        val start = System.currentTimeMillis()
-        try {
-            val req = Request.Builder()
-                .url(testEndpoint)
-                .get()
-                .build()
-            okHttpClient.newCall(req).execute().use { resp ->
-                val duration = System.currentTimeMillis() - start
-                if (resp.isSuccessful) {
-                    val body = resp.body?.string().orEmpty()
-                    val parsed = try {
-                        json.decodeFromString<MovieListResponse>(body)
-                    } catch (_: Exception) { null }
-                    val count = parsed?.data?.size ?: 0
-                    Result.success("Connected successfully (${duration}ms, $count items)")
-                } else {
-                    Result.failure(Exception("HTTP error: ${resp.code}"))
-                }
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
+    fun getBaseUrl(): String = HARDCODED_BASE_URL
 
     private val headerInterceptor = Interceptor { chain ->
         val originalRequest = chain.request()
@@ -251,22 +175,6 @@ object ApiClient {
         }
 
         val response = chain.proceed(builder.build())
-
-        // Auto-migrate legacy Idlix mirror URL (e.g. z2.idlixku.com -> z3.idlixku.com) on GET redirects
-        // so subsequent POST endpoints (/api/auth/login, /api/watch/session/claim) never hit 301 POST->GET 404s.
-        val finalUrl = response.request.url
-        if (originalRequest.method.equals("GET", ignoreCase = true) &&
-            host.contains("idlix", ignoreCase = true) &&
-            finalUrl.host.contains("idlix", ignoreCase = true) &&
-            !host.equals(finalUrl.host, ignoreCase = true)
-        ) {
-            val finalDefaultPort = if (finalUrl.scheme == "https") 443 else 80
-            val finalPortSuffix = if (finalUrl.port != finalDefaultPort) ":${finalUrl.port}" else ""
-            val resolvedBase = "${finalUrl.scheme}://${finalUrl.host}$finalPortSuffix/"
-            if (!getBaseUrl().equals(resolvedBase, ignoreCase = true)) {
-                setBaseUrl(resolvedBase)
-            }
-        }
 
         // Synchronize did if server provides a new Set-Cookie: did=...
         val setCookieHeaders = response.headers("Set-Cookie")
