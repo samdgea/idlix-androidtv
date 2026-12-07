@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -61,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.idlix.data.model.PlaybackSpeed
 import com.idlix.mobile.R
 import com.idlix.mobile.ui.screens.detail.NextEpisodeInfo
 import com.idlix.mobile.ui.theme.IdlixRed
@@ -77,6 +79,7 @@ fun MobilePlayerOverlay(
     durationMs: Long,
     isFullscreen: Boolean,
     isSubtitleEnabled: Boolean,
+    playbackSpeed: PlaybackSpeed = PlaybackSpeed.NORMAL,
     nextEpisode: NextEpisodeInfo?,
     isNextEpisodeDismissed: Boolean,
     brightnessIndicator: Float?, // 0f..1f or null if not dragging
@@ -87,6 +90,7 @@ fun MobilePlayerOverlay(
     onSeekTo: (Long) -> Unit,
     onToggleFullscreen: () -> Unit,
     onOpenSubtitlePicker: () -> Unit,
+    onOpenSpeedPicker: () -> Unit,
     onBackClick: () -> Unit,
     onPlayNextEpisode: () -> Unit,
     onDismissNextEpisode: () -> Unit,
@@ -292,17 +296,51 @@ fun MobilePlayerOverlay(
                             fontWeight = FontWeight.Medium
                         )
 
-                        // Bottom-right Fullscreen Expand/Exit button
-                        IconButton(
-                            onClick = onToggleFullscreen,
-                            modifier = Modifier.size(36.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
-                                contentDescription = if (isFullscreen) stringResource(R.string.exit_fullscreen) else stringResource(R.string.fullscreen),
-                                tint = Color.White,
-                                modifier = Modifier.size(22.dp)
-                            )
+                            val isCustomSpeed = playbackSpeed != PlaybackSpeed.NORMAL
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(
+                                        if (isCustomSpeed) IdlixRed else Color.White.copy(alpha = 0.16f)
+                                    )
+                                    .clickable {
+                                        onOpenSpeedPicker()
+                                        onUserInteraction()
+                                    }
+                                    .padding(horizontal = 9.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Speed,
+                                    contentDescription = stringResource(R.string.playback_speed),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = playbackSpeed.shortLabel,
+                                    color = Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            // Bottom-right Fullscreen Expand/Exit button
+                            IconButton(
+                                onClick = onToggleFullscreen,
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isFullscreen) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
+                                    contentDescription = if (isFullscreen) stringResource(R.string.exit_fullscreen) else stringResource(R.string.fullscreen),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
                 }

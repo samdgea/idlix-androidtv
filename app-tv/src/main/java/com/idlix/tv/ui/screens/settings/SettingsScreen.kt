@@ -79,7 +79,6 @@ import com.idlix.tv.ui.theme.NetflixWhite
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
@@ -92,14 +91,6 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     val keyboardController = LocalSoftwareKeyboardController.current
     val scrollState = rememberScrollState()
-
-    var currentActiveUrl by remember { mutableStateOf(ApiClient.getBaseUrl()) }
-    var inputUrl by remember { mutableStateOf(currentActiveUrl) }
-    var isUrlInputFocused by remember { mutableStateOf(false) }
-
-    var backendTestStatus by remember { mutableStateOf<String?>(null) }
-    var isTestingBackend by remember { mutableStateOf(false) }
-    var isBackendTestSuccess by remember { mutableStateOf(false) }
 
     var currentUseDefaultSubdl by remember { mutableStateOf(SubdlRepository.isUsingDefaultApiKey()) }
     var useDefaultSubdl by remember { mutableStateOf(currentUseDefaultSubdl) }
@@ -130,41 +121,6 @@ fun SettingsScreen(
                 currentVersion = BuildConfig.VERSION_NAME,
                 isManualCheck = false
             )
-        }
-    }
-
-    fun runTestBackend(targetUrl: String) {
-        scope.launch {
-            isTestingBackend = true
-            backendTestStatus = context.getString(R.string.backend_testing)
-            saveMessage = null
-
-            val formatted = if (targetUrl.endsWith("/")) targetUrl else "$targetUrl/"
-            val testEndpoint = "${formatted}api/movies?page=1&limit=1"
-
-            val result = withContext(Dispatchers.IO) {
-                val start = System.currentTimeMillis()
-                try {
-                    val req = Request.Builder()
-                        .url(testEndpoint)
-                        .get()
-                        .build()
-                    ApiClient.okHttpClient.newCall(req).execute().use { resp ->
-                        val duration = System.currentTimeMillis() - start
-                        if (resp.isSuccessful) {
-                            Pair(true, context.getString(R.string.backend_connected, resp.code, duration))
-                        } else {
-                            Pair(false, context.getString(R.string.backend_failed_http, resp.code))
-                        }
-                    }
-                } catch (e: Exception) {
-                    Pair(false, context.getString(R.string.backend_failed_error, e.localizedMessage ?: "Timeout"))
-                }
-            }
-
-            isTestingBackend = false
-            isBackendTestSuccess = result.first
-            backendTestStatus = result.second
         }
     }
 
@@ -333,148 +289,6 @@ fun SettingsScreen(
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp
                 )
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(NetflixDarkCard, RoundedCornerShape(10.dp))
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.Dns,
-                    contentDescription = null,
-                    tint = NetflixWhite,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = stringResource(R.string.backend_api_header),
-                    color = NetflixWhite,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            // Current URL Info
-            Text(
-                text = stringResource(R.string.active_backend_url, currentActiveUrl),
-                color = NetflixLightGray,
-                fontSize = 12.sp
-            )
-
-            // Input Field URL
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .background(NetflixBlack, RoundedCornerShape(6.dp))
-                    .border(
-                        width = if (isUrlInputFocused) 2.dp else 1.dp,
-                        color = if (isUrlInputFocused) NetflixWhite else NetflixDarkCard,
-                        shape = RoundedCornerShape(6.dp)
-                    )
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                BasicTextField(
-                    value = inputUrl,
-                    onValueChange = {
-                        inputUrl = it
-                        saveMessage = null
-                        backendTestStatus = null
-                    },
-                    textStyle = TextStyle(
-                        color = NetflixWhite,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    cursorBrush = SolidColor(NetflixRed),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { keyboardController?.hide() }),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onFocusChanged { isUrlInputFocused = it.isFocused },
-                    decorationBox = { inner ->
-                        if (inputUrl.isEmpty()) {
-                            Text(
-                                text = "http://192.168.x.x:5376/",
-                                color = NetflixLightGray,
-                                fontSize = 13.sp
-                            )
-                        }
-                        inner()
-                    }
-                )
-            }
-
-            // Backend Actions
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(
-                    onClick = { runTestBackend(inputUrl) },
-                    colors = ButtonDefaults.colors(
-                        containerColor = NetflixBlack,
-                        focusedContainerColor = NetflixWhite,
-                        contentColor = NetflixWhite,
-                        focusedContentColor = NetflixBlack
-                    ),
-                    shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
-                    modifier = Modifier.height(38.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (isTestingBackend) stringResource(R.string.testing) else stringResource(R.string.test_backend_connection),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-
-                Button(
-                    onClick = {
-                        inputUrl = BuildConfig.BACKEND_API_URL
-                        backendTestStatus = null
-                        saveMessage = null
-                    },
-                    colors = ButtonDefaults.colors(
-                        containerColor = NetflixBlack.copy(alpha = 0.5f),
-                        focusedContainerColor = NetflixWhite,
-                        contentColor = NetflixLightGray,
-                        focusedContentColor = NetflixBlack
-                    ),
-                    shape = ButtonDefaults.shape(RoundedCornerShape(6.dp)),
-                    modifier = Modifier.height(38.dp)
-                ) {
-                    Text(text = stringResource(R.string.reset_default_url), fontSize = 12.sp)
-                }
-            }
-
-            if (backendTestStatus != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = if (isBackendTestSuccess) Icons.Default.CheckCircle else Icons.Default.Error,
-                        contentDescription = null,
-                        tint = if (isBackendTestSuccess) Color(0xFF4CAF50) else NetflixRed,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = backendTestStatus ?: "",
-                        color = if (isBackendTestSuccess) Color(0xFF4CAF50) else NetflixRed,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
             }
         }
 
@@ -1115,12 +929,6 @@ fun SettingsScreen(
                         saveErrorMessage = err
                         return@Button
                     }
-
-                    // Save Backend URL
-                    val formattedUrl = if (inputUrl.endsWith("/")) inputUrl else "$inputUrl/"
-                    ApiClient.setBaseUrl(formattedUrl)
-                    currentActiveUrl = ApiClient.getBaseUrl()
-                    inputUrl = currentActiveUrl
 
                     // Save SubDL Key Mode & Custom Key
                     SubdlRepository.setSubdlConfig(

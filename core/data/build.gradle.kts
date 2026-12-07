@@ -21,8 +21,7 @@ android {
     defaultConfig {
         minSdk = 24
 
-        val backendUrl = localProperties.getProperty("backendApiUrl") ?: "https://z3.idlixku.com/"
-        buildConfigField("String", "BACKEND_API_URL", "\"$backendUrl\"")
+        buildConfigField("String", "BACKEND_API_URL", "\"https://z3.idlixku.com/\"")
     }
 
     compileOptions {

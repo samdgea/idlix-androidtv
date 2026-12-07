@@ -15,15 +15,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 data class SettingsUiState(
-    val activeBackendUrl: String = "",
     val activeUseDefaultSubdl: Boolean = true,
-    val backendUrl: String = "",
     val useDefaultSubdl: Boolean = true,
     val subdlKey: String = "",
     val activeDnsProvider: String = ApiClient.DEFAULT_DNS_PROVIDER,
     val selectedDnsProvider: String = ApiClient.DEFAULT_DNS_PROVIDER,
-    val isTestingBackend: Boolean = false,
-    val backendTestResult: String? = null,
     val isTestingSubdl: Boolean = false,
     val subdlTestResult: String? = null,
     val isSubdlTestSuccess: Boolean? = null,
@@ -38,9 +34,7 @@ class SettingsViewModel(
 
     private val _uiState = MutableStateFlow(
         SettingsUiState(
-            activeBackendUrl = ApiClient.getBaseUrl(),
             activeUseDefaultSubdl = SubdlRepository.isUsingDefaultApiKey(),
-            backendUrl = ApiClient.getBaseUrl(),
             useDefaultSubdl = SubdlRepository.isUsingDefaultApiKey(),
             subdlKey = SubdlRepository.getCustomApiKey(),
             activeDnsProvider = ApiClient.getDnsProvider(),
@@ -48,10 +42,6 @@ class SettingsViewModel(
         )
     )
     val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
-
-    fun updateBackendUrl(url: String) {
-        _uiState.value = _uiState.value.copy(backendUrl = url, backendTestResult = null)
-    }
 
     fun selectSubdlMode(useDefault: Boolean) {
         _uiState.value = _uiState.value.copy(
@@ -69,32 +59,11 @@ class SettingsViewModel(
         )
     }
 
-    fun resetBackendUrl() {
-        val defaultUrl = ApiClient.getDefaultUrl()
-        _uiState.value = _uiState.value.copy(backendUrl = defaultUrl, backendTestResult = null)
-    }
-
     fun resetSubdlKey() {
         _uiState.value = _uiState.value.copy(
             useDefaultSubdl = true,
             subdlTestResult = null,
             isSubdlTestSuccess = null
-        )
-    }
-
-    fun saveBackendUrl() {
-        val app = getApplication<Application>()
-        val targetUrl = _uiState.value.backendUrl.trim()
-        if (targetUrl.isBlank()) {
-            _uiState.value = _uiState.value.copy(backendTestResult = app.getString(R.string.url_empty_error))
-            return
-        }
-        ApiClient.setBaseUrl(targetUrl)
-        val newActive = ApiClient.getBaseUrl()
-        _uiState.value = _uiState.value.copy(
-            activeBackendUrl = newActive,
-            backendUrl = newActive,
-            backendTestResult = app.getString(R.string.url_saved_success)
         )
     }
 
@@ -122,37 +91,6 @@ class SettingsViewModel(
             },
             isSubdlTestSuccess = true
         )
-    }
-
-    fun testBackend() {
-        val app = getApplication<Application>()
-        val targetUrl = _uiState.value.backendUrl.trim()
-        if (targetUrl.isBlank()) {
-            _uiState.value = _uiState.value.copy(
-                isTestingBackend = false,
-                backendTestResult = app.getString(R.string.url_empty_error)
-            )
-            return
-        }
-        if (!targetUrl.startsWith("http://", ignoreCase = true) && !targetUrl.startsWith("https://", ignoreCase = true)) {
-            _uiState.value = _uiState.value.copy(
-                isTestingBackend = false,
-                backendTestResult = app.getString(R.string.url_invalid_protocol)
-            )
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isTestingBackend = true, backendTestResult = null)
-            val result = ApiClient.testBackendConnection(targetUrl)
-            _uiState.value = _uiState.value.copy(
-                isTestingBackend = false,
-                backendTestResult = result.fold(
-                    onSuccess = { it },
-                    onFailure = { "Failed: ${it.localizedMessage ?: "Unknown network error"}" }
-                )
-            )
-        }
     }
 
     fun testSubdl() {

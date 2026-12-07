@@ -23,11 +23,10 @@ android {
         applicationId = "com.idlix.tv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.0.10"
+        versionCode = 12
+        versionName = "1.0.11"
 
-        val backendUrl = localProperties.getProperty("backendApiUrl") ?: "https://z3.idlixku.com/"
-        buildConfigField("String", "BACKEND_API_URL", "\"$backendUrl\"")
+        buildConfigField("String", "BACKEND_API_URL", "\"https://z3.idlixku.com/\"")
 
         vectorDrawables {
             useSupportLibrary = true

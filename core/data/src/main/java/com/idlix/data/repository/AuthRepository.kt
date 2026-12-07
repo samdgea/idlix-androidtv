@@ -24,7 +24,7 @@ class AuthRepository(
     private val fingerprintProvider: () -> String = { ApiClient.getClientFingerprint() },
     private val cookieJar: PersistentCookieJar = ApiClient.cookieJar,
     private val baseUrlProvider: () -> String = { ApiClient.getBaseUrl() },
-    private val onBaseUrlResolved: (String) -> Unit = { resolved -> ApiClient.setBaseUrl(resolved) },
+    private val onBaseUrlResolved: (String) -> Unit = {},
     private val onSessionChanged: () -> Unit = { IdlixRepository.clearPlaybackCache() }
 ) {
     private val idlixApi: IdlixApiService get() = idlixApiProvider()

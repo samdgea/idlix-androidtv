@@ -72,7 +72,7 @@
     <string name="subtitle_on">Subtitle ON</string>
     <string name="subtitle_off">Subtitle OFF</string>
     <string name="settings">Settings</string>
-    <string name="settings_desc">Configure Backend API and Third-Party Subtitles directly from your TV remote.</string>
+    <string name="settings_desc">Configure Subtitles, Player Appearance, and DNS directly from your TV remote.</string>
     <string name="backend_api_header">Backend API Server</string>
     <string name="active_backend_url">Active URL: %s</string>
     <string name="test_backend_connection">Test Backend Connection</string>
@@ -240,4 +240,10 @@
     <string name="account_revoke_session">Revoke</string>
     <string name="account_current_device">Current Device</string>
     <string name="account_sign_in_to_unlock">Sign In to IDLIX Account</string>
+
+    <!-- Playback Speed -->
+    <string name="playback_speed">Playback Speed</string>
+    <string name="speed_slow">0.5x (Slow)</string>
+    <string name="speed_normal">1x (Normal)</string>
+    <string name="speed_fast">2x (Fast)</string>
 </resources>
