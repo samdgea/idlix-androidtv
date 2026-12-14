@@ -26,7 +26,7 @@ class LiveAuthSmokeTest {
         AuthSessionStore.setGuest()
 
         val authRepo = AuthRepository()
-        val baseUrl = "https://z3.idlixku.com/".toHttpUrl()
+        val baseUrl = "https://z4.idlixku.com/".toHttpUrl()
 
         // 1. Login
         var loginRes = authRepo.login(email, password, replaceExistingSessions = false)

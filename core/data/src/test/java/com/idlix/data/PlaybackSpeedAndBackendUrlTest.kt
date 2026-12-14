@@ -9,10 +9,10 @@ class PlaybackSpeedAndBackendUrlTest {
 
     @Test
     fun apiClientAlwaysUsesHardcodedZ3Url() {
-        assertEquals("https://z3.idlixku.com/", ApiClient.getDefaultUrl())
-        assertEquals("https://z3.idlixku.com/", ApiClient.getBaseUrl())
-        assertEquals("https://z3.idlixku.com", ApiClient.getOrigin())
-        assertEquals("https://z3.idlixku.com/", BuildConfig.BACKEND_API_URL)
+        assertEquals("https://z4.idlixku.com/", ApiClient.getDefaultUrl())
+        assertEquals("https://z4.idlixku.com/", ApiClient.getBaseUrl())
+        assertEquals("https://z4.idlixku.com", ApiClient.getOrigin())
+        assertEquals("https://z4.idlixku.com/", BuildConfig.BACKEND_API_URL)
     }
 
     @Test

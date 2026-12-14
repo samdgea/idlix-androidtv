@@ -135,7 +135,7 @@ class Z3PlaybackContractTest {
                     """.trimIndent()
                 )
                 val raw = okhttp3.Response.Builder()
-                    .request(Request.Builder().url("https://z3.idlixku.com/api/watch/play-info/movie/$movieId").build())
+                    .request(Request.Builder().url("https://z4.idlixku.com/api/watch/play-info/movie/$movieId").build())
                     .protocol(Protocol.HTTP_1_1)
                     .code(200)
                     .message("OK")
@@ -201,12 +201,12 @@ class Z3PlaybackContractTest {
         )
 
         assertTrue(result.isSuccess)
-        assertEquals("https://z3.idlixku.com/", capturedChallenge?.originUrl)
+        assertEquals("https://z4.idlixku.com/", capturedChallenge?.originUrl)
         assertEquals("0x4AAAAAAB4OxS-c9fV6wteq", capturedChallenge?.siteKey)
-        assertEquals("https://z3.idlixku.com/api/watch/session/claim", capturedClaimUrl)
-        assertEquals("https://z3.idlixku.com", capturedClaimOrigin)
+        assertEquals("https://z4.idlixku.com/api/watch/session/claim", capturedClaimUrl)
+        assertEquals("https://z4.idlixku.com", capturedClaimOrigin)
         assertEquals("turnstile-token-ok", capturedClaimToken)
-        assertEquals("https://z3.idlixku.com", capturedRedeemOrigin)
+        assertEquals("https://z4.idlixku.com", capturedRedeemOrigin)
         assertEquals("https://e2e.majorplay.net/v/master.m3u8", result.getOrNull()?.hlsMasterUrl)
     }
 
@@ -222,7 +222,7 @@ class Z3PlaybackContractTest {
                     unlockAt = 1000
                 )
                 val raw = okhttp3.Response.Builder()
-                    .request(Request.Builder().url("https://z3.idlixku.com/api/watch/play-info/movie/$movieId").build())
+                    .request(Request.Builder().url("https://z4.idlixku.com/api/watch/play-info/movie/$movieId").build())
                     .protocol(Protocol.HTTP_1_1)
                     .code(200)
                     .message("OK")

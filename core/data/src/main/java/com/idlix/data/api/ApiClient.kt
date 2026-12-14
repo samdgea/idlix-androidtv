@@ -37,8 +37,8 @@ object ApiClient {
     private const val PREF_KEY_DEVICE_ID = "device_session_id"
     private const val PREF_KEY_REFRESH_RECOVERY = "auth_refresh_recovery"
     private const val CLIENT_VERSION_HEADER_VALUE = "1.9.0"
-    private const val HARDCODED_BASE_URL = "https://z3.idlixku.com/"
-    private const val HARDCODED_ORIGIN = "https://z3.idlixku.com"
+    private const val HARDCODED_BASE_URL = "https://z4.idlixku.com/"
+    private const val HARDCODED_ORIGIN = "https://z4.idlixku.com"
 
     val cookieJar = PersistentCookieJar()
     private val refreshLock = Any()
@@ -479,7 +479,7 @@ object ApiClient {
         val testHost = try {
             getBaseUrl().toHttpUrl().host
         } catch (_: Exception) {
-            "z3.idlixku.com"
+            "z4.idlixku.com"
         }
         try {
             val addresses = when (provider.lowercase()) {
