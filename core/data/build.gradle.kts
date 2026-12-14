@@ -21,7 +21,7 @@ android {
     defaultConfig {
         minSdk = 24
 
-        buildConfigField("String", "BACKEND_API_URL", "\"https://z3.idlixku.com/\"")
+        buildConfigField("String", "BACKEND_API_URL", "\"https://z4.idlixku.com/\"")
     }
 
     compileOptions {

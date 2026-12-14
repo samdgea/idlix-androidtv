@@ -23,10 +23,10 @@ android {
         applicationId = "com.idlix.tv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 12
-        versionName = "1.0.11"
+        versionCode = 13
+        versionName = "1.0.12"
 
-        buildConfigField("String", "BACKEND_API_URL", "\"https://z3.idlixku.com/\"")
+        buildConfigField("String", "BACKEND_API_URL", "\"https://z4.idlixku.com/\"")
 
         vectorDrawables {
             useSupportLibrary = true

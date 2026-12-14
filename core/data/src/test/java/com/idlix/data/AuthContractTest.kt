@@ -92,16 +92,16 @@ class AuthContractTest {
 
     @Test
     fun testPersistentCookieJarPreservesDidAndClearsAuthCookies() {
-        val url = "https://z3.idlixku.com/api/auth/login".toHttpUrl()
+        val url = "https://z4.idlixku.com/api/auth/login".toHttpUrl()
         val didCookie = Cookie.Builder()
-            .hostOnlyDomain("z3.idlixku.com")
+            .hostOnlyDomain("z4.idlixku.com")
             .path("/")
             .name("did")
             .value("device123")
             .secure()
             .build()
         val accessCookie = Cookie.Builder()
-            .hostOnlyDomain("z3.idlixku.com")
+            .hostOnlyDomain("z4.idlixku.com")
             .path("/")
             .name("access_token")
             .value("jwt-abc")
@@ -109,7 +109,7 @@ class AuthContractTest {
             .secure()
             .build()
         val signalCookie = Cookie.Builder()
-            .hostOnlyDomain("z3.idlixku.com")
+            .hostOnlyDomain("z4.idlixku.com")
             .path("/")
             .name("has_session")
             .value("1")
@@ -157,7 +157,7 @@ class AuthContractTest {
             idlixApiProvider = { fakeApi },
             fingerprintProvider = { "a".repeat(64) },
             cookieJar = cookieJar,
-            baseUrlProvider = { "https://z3.idlixku.com/" }
+            baseUrlProvider = { "https://z4.idlixku.com/" }
         )
 
         val first = repo.login("tester", "pass123")
@@ -190,7 +190,7 @@ class AuthContractTest {
             idlixApiProvider = { fakeApi },
             fingerprintProvider = { "a".repeat(64) },
             cookieJar = cookieJar,
-            baseUrlProvider = { "https://z3.idlixku.com/" }
+            baseUrlProvider = { "https://z4.idlixku.com/" }
         )
 
         repo.bootstrapSession()
@@ -209,7 +209,7 @@ class AuthContractTest {
                     val raw = okhttp3.Response.Builder()
                         .request(
                             okhttp3.Request.Builder()
-                                .url("https://z3.idlixku.com/api/auth/login")
+                                .url("https://z4.idlixku.com/api/auth/login")
                                 .get()
                                 .build()
                         )
@@ -242,7 +242,7 @@ class AuthContractTest {
         val result = repo.login("tester", "pass123")
         assertTrue(result is AuthLoginResult.Success)
         assertEquals(2, loginAttempts)
-        assertEquals("https://z3.idlixku.com/", currentBaseUrl)
+        assertEquals("https://z4.idlixku.com/", currentBaseUrl)
     }
 
     private open class StubAuthApiService : IdlixApiService {

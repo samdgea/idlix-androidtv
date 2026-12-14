@@ -82,7 +82,7 @@ class AuthRepository(
                 fingerprint = fingerprintProvider()
             )
 
-            // If a legacy mirror (e.g. z2.idlixku.com) 301-redirected POST->GET into 404 on z3.idlixku.com,
+            // If a legacy mirror (e.g. z2.idlixku.com) 301-redirected POST->GET into 404 on z4.idlixku.com,
             // update baseUrl to the resolved origin and retry the POST directly once.
             if (resp.code() == 404 && migrateBaseUrlIfRedirected(resp.raw().request.url)) {
                 resp = idlixApi.login(
