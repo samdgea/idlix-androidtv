@@ -23,8 +23,8 @@ android {
         applicationId = "com.idlix.tv"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "1.0.12"
+        versionCode = 14
+        versionName = "1.0.13"
 
         buildConfigField("String", "BACKEND_API_URL", "\"https://z4.idlixku.com/\"")
 
@@ -73,8 +73,7 @@ android {
     kotlinOptions {
         jvmTarget = "21"
         freeCompilerArgs = listOf(
-            "-opt-in=androidx.tv.material3.ExperimentalTvMaterial3Api",
-            "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api"
+            "-opt-in=androidx.tv.material3.ExperimentalTvMaterial3Api"
         )
     }
 
