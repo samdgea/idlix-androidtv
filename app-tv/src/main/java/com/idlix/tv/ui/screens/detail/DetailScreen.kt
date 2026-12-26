@@ -39,9 +39,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.delay
-import androidx.tv.foundation.lazy.list.TvLazyColumn
-import androidx.tv.foundation.lazy.list.TvLazyRow
-import androidx.tv.foundation.lazy.list.items
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.tv.material3.Border
 import androidx.tv.material3.Button
 import androidx.tv.material3.ButtonDefaults
@@ -112,7 +112,7 @@ fun DetailScreen(
             val genres = (uiState.movie?.genres ?: uiState.series?.genres ?: emptyList()).joinToString(", ") { it.name }
             val castList = uiState.movie?.cast ?: uiState.series?.cast ?: emptyList()
 
-            TvLazyColumn(
+            LazyColumn(
                 modifier = Modifier.fillMaxSize()
             ) {
                 // Header & Info
@@ -275,7 +275,7 @@ fun DetailScreen(
                             Spacer(modifier = Modifier.height(10.dp))
 
                             // Seasons Row
-                            TvLazyRow(
+                            LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 items(uiState.series?.seasons ?: emptyList()) { season ->
@@ -307,7 +307,7 @@ fun DetailScreen(
                                     TvLoadingSpinner()
                                 }
                             } else {
-                                TvLazyRow(
+                                LazyRow(
                                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
                                     items(uiState.episodes, key = { it.id }) { ep ->
@@ -345,7 +345,7 @@ fun DetailScreen(
                                 modifier = Modifier.padding(bottom = 10.dp)
                             )
 
-                            TvLazyRow(
+                            LazyRow(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 items(castList.take(12), key = { it.id }) { cast ->
