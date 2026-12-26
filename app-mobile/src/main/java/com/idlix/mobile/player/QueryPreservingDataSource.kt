@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -87,7 +88,8 @@ object MediaSourceHelper {
         context: Context,
         masterUrl: String,
         sub: SubtitleTrack?,
-        httpDataSourceFactory: DataSource.Factory
+        httpDataSourceFactory: DataSource.Factory,
+        title: String? = null
     ): MediaSource {
         val masterUri = Uri.parse(masterUrl)
         val combinedDataSourceFactory = DefaultDataSource.Factory(context, httpDataSourceFactory)
@@ -95,6 +97,12 @@ object MediaSourceHelper {
         val mediaItemBuilder = MediaItem.Builder()
             .setUri(masterUri)
             .setMimeType(MimeTypes.APPLICATION_M3U8)
+
+        if (!title.isNullOrBlank()) {
+            mediaItemBuilder.setMediaMetadata(
+                MediaMetadata.Builder().setTitle(title).build()
+            )
+        }
 
         if (sub != null) {
             val mimeType = if (sub.path.endsWith(".srt", ignoreCase = true)) {

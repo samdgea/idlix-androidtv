@@ -30,16 +30,21 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -67,6 +73,7 @@ import com.idlix.data.local.AuthSessionStore
 import com.idlix.data.model.AuthState
 import com.idlix.data.model.WatchHistoryItem
 import com.idlix.mobile.R
+import com.idlix.mobile.download.DownloadGroups
 import com.idlix.mobile.download.DownloadStatus
 import com.idlix.mobile.download.OfflineDownloadItem
 import com.idlix.mobile.ui.components.ContinueWatchingCard
@@ -125,8 +132,7 @@ fun LibraryScreen(
             Text(
                 text = stringResource(R.string.library),
                 color = TextWhite,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
+                style = MaterialTheme.typography.titleLarge
             )
 
             Row {
@@ -262,8 +268,7 @@ fun LibraryScreen(
                         Text(
                             text = stringResource(R.string.no_history_title),
                             color = TextWhite,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleMedium
                         )
                         Spacer(modifier = Modifier.height(6.dp))
                         Text(
@@ -286,7 +291,8 @@ fun LibraryScreen(
                         ContinueWatchingCard(
                             item = item,
                             onClick = { onHistoryItemClick(item) },
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier.fillMaxWidth(),
+                            width = null
                         )
                     }
                 }
@@ -319,8 +325,7 @@ fun LibraryScreen(
                         Text(
                             text = stringResource(R.string.download_empty_title),
                             color = TextWhite,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.titleMedium,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -355,25 +360,146 @@ fun LibraryScreen(
                                     OfflineDownloadItem.formatBytes(uiState.totalStorageBytes)
                                 ),
                                 color = TextSecondary,
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 fontWeight = FontWeight.Medium
                             )
                         }
                     }
+
+                    val hasActiveDownloads = uiState.downloadItems.any { it.isActive }
+                    val hasPausedDownloads = uiState.downloadItems.any {
+                        it.status == DownloadStatus.PAUSED || it.status == DownloadStatus.FAILED
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Surface(
+                            color = Color.White.copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(8.dp),
+                            onClick = { viewModel.pauseAllDownloads() },
+                            enabled = hasActiveDownloads,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Pause,
+                                    contentDescription = null,
+                                    tint = if (hasActiveDownloads) TextWhite else TextMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.download_pause_all),
+                                    color = if (hasActiveDownloads) TextWhite else TextMuted,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                        Surface(
+                            color = Color.White.copy(alpha = 0.08f),
+                            shape = RoundedCornerShape(8.dp),
+                            onClick = { viewModel.resumeAllDownloads() },
+                            enabled = hasPausedDownloads,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    tint = if (hasPausedDownloads) TextWhite else TextMuted,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.download_resume_all),
+                                    color = if (hasPausedDownloads) TextWhite else TextMuted,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
+                        }
+                    }
+
+                    val runningDownloads = uiState.downloadItems.filter { it.status != DownloadStatus.COMPLETED }
+                    val completedEntries = DownloadGroups.groupCompleted(
+                        uiState.downloadItems.filter { it.status == DownloadStatus.COMPLETED }
+                    )
+                    var collapsedGroups by remember { mutableStateOf(setOf<String>()) }
 
                     LazyColumn(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        items(uiState.downloadItems, key = { it.contentId }) { item ->
-                            OfflineDownloadCard(
-                                item = item,
-                                onClick = { onDownloadItemClick(item) },
-                                onPause = { viewModel.pauseDownload(item.contentId) },
-                                onResume = { viewModel.resumeDownload(item.contentId) },
-                                onDelete = { viewModel.removeDownload(item.contentId) }
-                            )
+                        if (runningDownloads.isNotEmpty()) {
+                            item(key = "section_downloading") {
+                                DownloadSectionHeader(text = stringResource(R.string.download_section_downloading))
+                            }
+                            items(runningDownloads, key = { it.contentId }) { item ->
+                                OfflineDownloadCard(
+                                    item = item,
+                                    onClick = { onDownloadItemClick(item) },
+                                    onPause = { viewModel.pauseDownload(item.contentId) },
+                                    onResume = { viewModel.resumeDownload(item.contentId) },
+                                    onDelete = { viewModel.removeDownload(item.contentId) }
+                                )
+                            }
+                        }
+                        if (completedEntries.isNotEmpty()) {
+                            item(key = "section_downloaded") {
+                                DownloadSectionHeader(text = stringResource(R.string.download_section_downloaded))
+                            }
+                            items(
+                                completedEntries,
+                                key = { entry ->
+                                    when (entry) {
+                                        is DownloadGroups.CompletedEntry.Folder -> "folder:${entry.title}"
+                                        is DownloadGroups.CompletedEntry.Single -> entry.item.contentId
+                                    }
+                                }
+                            ) { entry ->
+                                when (entry) {
+                                    is DownloadGroups.CompletedEntry.Folder -> {
+                                        val expanded = entry.title !in collapsedGroups
+                                        DownloadFolderGroup(
+                                            folder = entry,
+                                            expanded = expanded,
+                                            onToggle = {
+                                                collapsedGroups = if (expanded) {
+                                                    collapsedGroups + entry.title
+                                                } else {
+                                                    collapsedGroups - entry.title
+                                                }
+                                            },
+                                            onItemClick = onDownloadItemClick,
+                                            onPause = { viewModel.pauseDownload(it) },
+                                            onResume = { viewModel.resumeDownload(it) },
+                                            onDelete = { viewModel.removeDownload(it) }
+                                        )
+                                    }
+                                    is DownloadGroups.CompletedEntry.Single -> {
+                                        OfflineDownloadCard(
+                                            item = entry.item,
+                                            onClick = { onDownloadItemClick(entry.item) },
+                                            onPause = { viewModel.pauseDownload(entry.item.contentId) },
+                                            onResume = { viewModel.resumeDownload(entry.item.contentId) },
+                                            onDelete = { viewModel.removeDownload(entry.item.contentId) }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -427,6 +553,86 @@ fun LibraryScreen(
             titleContentColor = TextWhite,
             textContentColor = TextMuted
         )
+    }
+}
+
+@Composable
+private fun DownloadSectionHeader(text: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            color = TextMuted,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        HorizontalDivider(color = BorderDark, modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
+private fun DownloadFolderGroup(
+    folder: DownloadGroups.CompletedEntry.Folder,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    onItemClick: (OfflineDownloadItem) -> Unit,
+    onPause: (String) -> Unit,
+    onResume: (String) -> Unit,
+    onDelete: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(onClick = onToggle)
+                .padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Folder,
+                contentDescription = null,
+                tint = TextMuted,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = pluralStringResource(
+                    R.plurals.download_group_episodes,
+                    folder.items.size,
+                    folder.title,
+                    folder.items.size
+                ),
+                color = TextWhite,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = TextMuted,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+        if (expanded) {
+            folder.items.forEach { item ->
+                OfflineDownloadCard(
+                    item = item,
+                    onClick = { onItemClick(item) },
+                    onPause = { onPause(item.contentId) },
+                    onResume = { onResume(item.contentId) },
+                    onDelete = { onDelete(item.contentId) }
+                )
+            }
+        }
     }
 }
 
@@ -539,7 +745,7 @@ private fun OfflineDownloadCard(
                 Text(
                     text = item.title,
                     color = TextWhite,
-                    fontSize = 14.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -577,7 +783,7 @@ private fun OfflineDownloadCard(
                         DownloadStatus.PAUSED -> GoldStar
                         else -> TextMuted
                     },
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

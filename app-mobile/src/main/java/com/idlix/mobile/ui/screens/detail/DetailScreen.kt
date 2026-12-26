@@ -265,6 +265,9 @@ fun DetailScreen(
                     isNextEpisodeDismissed = uiState.isNextEpisodeDismissed,
                     onToggleFullscreen = { isFullscreen = !isFullscreen },
                     onOpenSubtitlePicker = { viewModel.openSubtitlePicker() },
+                    onLockChange = { locked ->
+                        if (locked) viewModel.closeSubtitlePicker()
+                    },
                     onBackClick = {
                         if (isFullscreen) {
                             isFullscreen = false
@@ -273,6 +276,22 @@ fun DetailScreen(
                         }
                     },
                     onPlayNextEpisode = { viewModel.playNextEpisode() },
+                    onPlayPreviousEpisode = { viewModel.playPreviousEpisode() },
+                    hasPreviousEpisode = uiState.episodes.indexOfFirst {
+                        it.id == uiState.playingEpisode?.id
+                    } > 0,
+                    upNextEpisodes = run {
+                        val playingIndex = uiState.episodes.indexOfFirst {
+                            it.id == uiState.playingEpisode?.id
+                        }
+                        if (playingIndex >= 0) {
+                            uiState.episodes.drop(playingIndex + 1)
+                        } else {
+                            emptyList()
+                        }
+                    },
+                    playingSeasonNumber = uiState.playingSeasonNumber,
+                    onPlayEpisode = { episode -> viewModel.selectEpisode(episode) },
                     onDismissNextEpisode = { viewModel.dismissNextEpisode() },
                     onRetryPlayback = { viewModel.retryPlayback() },
                     onSaveProgress = { pos, dur -> viewModel.saveProgress(pos, dur) },
@@ -733,12 +752,51 @@ fun DetailScreen(
                                         color = Color.White.copy(alpha = 0.1f)
                                     )
 
-                                    Text(
-                                        text = stringResource(R.string.episodes),
-                                        color = TextWhite,
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.episodes),
+                                            color = TextWhite,
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        val allCompleted = uiState.episodes.isNotEmpty() &&
+                                            uiState.episodes.all {
+                                                uiState.downloadsByContentId[it.id]?.status == DownloadStatus.COMPLETED
+                                            }
+                                        Surface(
+                                            color = Color.White.copy(alpha = 0.08f),
+                                            shape = RoundedCornerShape(8.dp),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .clickable(enabled = !allCompleted) {
+                                                    ensureNotificationPermission()
+                                                    viewModel.downloadAllEpisodes()
+                                                }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.Download,
+                                                    contentDescription = null,
+                                                    tint = if (allCompleted) TextSecondary.copy(alpha = 0.5f) else TextWhite,
+                                                    modifier = Modifier.size(14.dp)
+                                                )
+                                                Text(
+                                                    text = stringResource(R.string.download_all),
+                                                    color = if (allCompleted) TextSecondary.copy(alpha = 0.5f) else TextWhite,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Medium
+                                                )
+                                            }
+                                        }
+                                    }
                                     Spacer(modifier = Modifier.height(8.dp))
 
                                     // Season Chips Row

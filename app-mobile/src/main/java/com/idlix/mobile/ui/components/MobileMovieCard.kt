@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -46,13 +47,12 @@ fun MobileMovieCard(
     posterUrl: String?,
     rating: Double?,
     quality: String? = null,
-    width: Dp = 120.dp,
+    width: Dp? = 120.dp,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier
-            .width(width)
+        modifier = (if (width != null) modifier.width(width) else modifier.fillMaxWidth())
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
     ) {
@@ -87,7 +87,7 @@ fun MobileMovieCard(
                         Text(
                             text = quality.uppercase(),
                             color = Color.White,
-                            fontSize = 8.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -133,7 +133,7 @@ fun MobileMovieCard(
         Text(
             text = title,
             color = TextWhite,
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis

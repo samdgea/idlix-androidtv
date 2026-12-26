@@ -17,6 +17,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -28,9 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.idlix.mobile.R
 import com.idlix.mobile.ui.components.FilterChipRow
@@ -90,8 +89,7 @@ fun MoviesScreen(
             Text(
                 text = stringResource(R.string.movies),
                 color = TextWhite,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 12.dp)
@@ -124,7 +122,7 @@ fun MoviesScreen(
                             posterUrl = movie.fullPosterUrl,
                             rating = movie.voteAverage?.toDoubleOrNull(),
                             quality = movie.quality,
-                            width = 110.dp,
+                            width = null,
                             onClick = { onNavigateToDetail("movie", movie.slug) }
                         )
                     }

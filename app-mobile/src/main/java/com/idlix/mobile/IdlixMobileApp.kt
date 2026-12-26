@@ -7,6 +7,7 @@ import coil.disk.DiskCache
 import coil.memory.MemoryCache
 import com.idlix.data.api.ApiClient
 import com.idlix.data.local.PlayerAppearanceStore
+import com.idlix.data.local.PlayerSettingsStore
 import kotlinx.coroutines.Dispatchers
 
 class IdlixMobileApp : Application(), ImageLoaderFactory {
@@ -16,6 +17,7 @@ class IdlixMobileApp : Application(), ImageLoaderFactory {
         appContext = this
         ApiClient.init(this, "IdlixMobile-Client/1.0 (Android)")
         PlayerAppearanceStore.init(this)
+        PlayerSettingsStore.init(this)
     }
 
     override fun newImageLoader(): ImageLoader {

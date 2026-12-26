@@ -40,6 +40,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,7 +62,9 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.idlix.data.api.ApiClient
 import com.idlix.data.local.AuthSessionStore
+import com.idlix.data.local.PlayerSettingsStore
 import com.idlix.data.model.AuthState
+import com.idlix.data.player.PlaybackSpeed
 import com.idlix.data.update.AppPlatform
 import com.idlix.data.update.AppUpdateManager
 import com.idlix.data.update.AppUpdateState
@@ -364,6 +367,8 @@ fun SettingsScreen(
             PlayerAppearanceCard(
                 onOpenPositionEditor = onOpenSubtitlePositionEditor
             )
+
+            PlayerSettingsCard()
 
             // DNS over HTTPS (DoH) Card
             Card(
@@ -751,5 +756,167 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun PlayerSettingsCard() {
+    val playbackSpeed by PlayerSettingsStore.playbackSpeed.collectAsState()
+    val autoHideDelayMs by PlayerSettingsStore.autoHideDelayMs.collectAsState()
+    val doubleTapIntervalSec by PlayerSettingsStore.doubleTapIntervalSec.collectAsState()
+    val backgroundPlayEnabled by PlayerSettingsStore.backgroundPlayEnabled.collectAsState()
+    val pipButtonEnabled by PlayerSettingsStore.pipButtonEnabled.collectAsState()
+    val matchRefreshRate by PlayerSettingsStore.matchRefreshRate.collectAsState()
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SurfaceDark),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(R.string.player_settings),
+                color = TextWhite,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = stringResource(R.string.player_settings_desc),
+                color = TextMuted,
+                fontSize = 12.sp
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.playback_speed),
+                color = TextWhite,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            for (preset in PlaybackSpeed.PRESETS) {
+                PlayerSettingsRadioRow(
+                    title = PlaybackSpeed.format(preset),
+                    selected = playbackSpeed == preset,
+                    onClick = { PlayerSettingsStore.setPlaybackSpeed(preset) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.auto_hide_delay),
+                color = TextWhite,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            for (delay in PlayerSettingsStore.AUTO_HIDE_DELAY_OPTIONS_MS) {
+                PlayerSettingsRadioRow(
+                    title = stringResource(R.string.auto_hide_seconds, delay / 1000),
+                    selected = autoHideDelayMs == delay,
+                    onClick = { PlayerSettingsStore.setAutoHideDelayMs(delay) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.double_tap_interval),
+                color = TextWhite,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            for (interval in PlayerSettingsStore.DOUBLE_TAP_INTERVAL_OPTIONS_SEC) {
+                PlayerSettingsRadioRow(
+                    title = stringResource(R.string.double_tap_seconds, interval),
+                    selected = doubleTapIntervalSec == interval,
+                    onClick = { PlayerSettingsStore.setDoubleTapIntervalSec(interval) }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            PlayerSettingsSwitchRow(
+                title = stringResource(R.string.background_play),
+                desc = stringResource(R.string.background_play_desc),
+                checked = backgroundPlayEnabled,
+                onCheckedChange = { PlayerSettingsStore.setBackgroundPlayEnabled(it) }
+            )
+            PlayerSettingsSwitchRow(
+                title = stringResource(R.string.show_pip_button),
+                desc = stringResource(R.string.show_pip_button_desc),
+                checked = pipButtonEnabled,
+                onCheckedChange = { PlayerSettingsStore.setPipButtonEnabled(it) }
+            )
+            PlayerSettingsSwitchRow(
+                title = stringResource(R.string.match_refresh_rate),
+                desc = stringResource(R.string.match_refresh_rate_desc),
+                checked = matchRefreshRate,
+                onCheckedChange = { PlayerSettingsStore.setMatchRefreshRate(it) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun PlayerSettingsRadioRow(
+    title: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = onClick,
+            colors = RadioButtonDefaults.colors(
+                selectedColor = IdlixRed,
+                unselectedColor = TextDim
+            )
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = title,
+            color = if (selected) TextWhite else TextMuted,
+            fontSize = 14.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+        )
+    }
+}
+
+@Composable
+private fun PlayerSettingsSwitchRow(
+    title: String,
+    desc: String?,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = TextWhite,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (desc != null) {
+                Text(
+                    text = desc,
+                    color = TextDim,
+                    fontSize = 11.sp
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange
+        )
     }
 }

@@ -49,13 +49,15 @@ class OfflineDownloadStore private constructor(context: Context) {
     }
 
     fun getContentDir(contentId: String): File {
-        val safeName = contentId.replace(Regex("[^a-zA-Z0-9._-]"), "_")
+        val safeName = DownloadFolderNames.sanitize(contentId)
         val dir = File(getRootDownloadsDir(), safeName)
         if (!dir.exists()) {
             dir.mkdirs()
         }
         return dir
     }
+
+    fun getContentDir(item: OfflineDownloadItem): File = getContentDir(item.contentId)
 
     private fun loadFromPrefs(): List<OfflineDownloadItem> {
         synchronized(lock) {
@@ -126,13 +128,16 @@ class OfflineDownloadStore private constructor(context: Context) {
     }
 
     fun removeAndDeleteFiles(contentId: String) {
+        val item = getById(contentId)
         synchronized(lock) {
             val current = loadFromPrefs().toMutableList()
             current.removeAll { it.contentId == contentId }
             saveToPrefs(current)
         }
         try {
-            val dir = getContentDir(contentId)
+            val dir = item?.localPlaylistPath?.takeIf { it.isNotBlank() }?.let { File(it).parentFile }
+                ?: item?.let { getContentDir(it) }
+                ?: getContentDir(contentId)
             if (dir.exists()) {
                 dir.deleteRecursively()
             }

@@ -249,6 +249,7 @@
     <string name="tab_watch_history">Watch History</string>
     <string name="tab_offline_downloads">Offline Downloads</string>
     <string name="download_action">Download</string>
+    <string name="download_all">Download All</string>
     <string name="download_downloaded">Downloaded</string>
     <string name="download_paused_label">Paused (%1$d%%)</string>
     <string name="download_failed_retry">Failed • Retry</string>
@@ -260,6 +261,14 @@
     <string name="download_status_failed">Download failed: %1$s</string>
     <string name="download_pause">Pause</string>
     <string name="download_resume">Resume</string>
+    <string name="download_pause_all">Pause All</string>
+    <string name="download_resume_all">Resume All</string>
+    <string name="download_section_downloading">Downloading</string>
+    <string name="download_section_downloaded">Downloaded</string>
+    <plurals name="download_group_episodes">
+        <item quantity="one">%1$s • %2$d episode</item>
+        <item quantity="other">%1$s • %2$d episodes</item>
+    </plurals>
     <string name="download_delete">Delete Download</string>
     <string name="download_play_offline">Watch Offline</string>
     <string name="download_clear_all_title">Delete All Downloads?</string>
@@ -311,4 +320,54 @@
     <string name="speed_slow">0.5x (Slow)</string>
     <string name="speed_normal">1x (Normal)</string>
     <string name="speed_fast">2x (Fast)</string>
+    <string name="playback_speed_custom">Custom speed</string>
+    <string name="playback_speed_hint">Enter a speed from 0.25 to 5</string>
+    <string name="playback_speed_invalid">Enter a number from 0.25 to 5</string>
+    <string name="picture_in_picture">Picture in Picture</string>
+    <string name="media_playback_channel">Media playback</string>
+    <string name="lock_player">Lock player</string>
+    <string name="unlock_player">Unlock player</string>
+    <string name="player_locked">Player locked</string>
+    <string name="player_locked_hint">Controls are locked. Tap the unlock button to use them again.</string>
+    <string name="player_options">Player options</string>
+    <string name="quality">Quality</string>
+    <string name="quality_auto">Auto</string>
+    <string name="quality_unavailable">Quality list unavailable for this stream</string>
+    <string name="audio_track">Audio track</string>
+    <string name="audio_track_default">System default</string>
+    <string name="mute">Mute</string>
+    <string name="unmute">Unmute</string>
+
+    <string name="jump_to_time">Jump to time</string>
+    <string name="jump_to_time_hint">mm:ss or hh:mm:ss</string>
+    <string name="jump_to_time_invalid">Enter a time within the video length</string>
+    <string name="previous_episode">Previous episode</string>
+    <string name="next_episode_button_label">Next episode</string>
+    <string name="aspect_ratio">Aspect ratio</string>
+    <string name="aspect_original">Original</string>
+    <string name="aspect_stretch">Stretch</string>
+    <string name="auto_hide_delay">Auto-hide controls</string>
+    <string name="auto_hide_seconds">%d seconds</string>
+    <string name="double_tap_interval">Double-tap seek step</string>
+    <string name="double_tap_seconds">%d seconds</string>
+    <string name="seek_preview">Seek to %s</string>
+
+    <string name="up_next">Up next</string>
+    <string name="up_next_empty">No more episodes in this season</string>
+    <string name="video_info">Video info</string>
+    <string name="video_info_resolution">Resolution</string>
+    <string name="video_info_codec">Codec</string>
+    <string name="video_info_bitrate">Bitrate</string>
+    <string name="video_info_frame_rate">Frame rate</string>
+    <string name="video_info_audio">Audio</string>
+    <string name="video_info_duration">Duration</string>
+    <string name="video_info_unavailable">Video info is not available for this stream</string>
+    <string name="player_settings">Player settings</string>
+    <string name="player_settings_desc">Playback, display and behaviour defaults for the player. Safe defaults are on.</string>
+    <string name="background_play">Background play</string>
+    <string name="background_play_desc">Audio keeps playing when the app is minimised or the screen turns off</string>
+    <string name="show_pip_button">Picture-in-Picture button</string>
+    <string name="show_pip_button_desc">Show the manual Picture-in-Picture button in the player</string>
+    <string name="match_refresh_rate">Match refresh rate</string>
+    <string name="match_refresh_rate_desc">In fullscreen, match the screen refresh rate to the video frame rate when the device supports it</string>
 </resources>

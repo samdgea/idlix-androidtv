@@ -249,6 +249,7 @@
     <string name="tab_watch_history">Riwayat Tontonan</string>
     <string name="tab_offline_downloads">Unduhan Offline</string>
     <string name="download_action">Unduh</string>
+    <string name="download_all">Unduh Semua</string>
     <string name="download_downloaded">Terunduh</string>
     <string name="download_paused_label">Dijeda (%1$d%%)</string>
     <string name="download_failed_retry">Gagal • Ulangi</string>
@@ -260,6 +261,14 @@
     <string name="download_status_failed">Gagal mengunduh: %1$s</string>
     <string name="download_pause">Jeda</string>
     <string name="download_resume">Lanjutkan</string>
+    <string name="download_pause_all">Jeda Semua</string>
+    <string name="download_resume_all">Lanjutkan Semua</string>
+    <string name="download_section_downloading">Sedang Diunduh</string>
+    <string name="download_section_downloaded">Hasil Download</string>
+    <plurals name="download_group_episodes">
+        <item quantity="one">%1$s • %2$d episode</item>
+        <item quantity="other">%1$s • %2$d episode</item>
+    </plurals>
     <string name="download_delete">Hapus Unduhan</string>
     <string name="download_play_offline">Tonton Offline</string>
     <string name="download_clear_all_title">Hapus Semua Unduhan?</string>
@@ -311,4 +320,54 @@
     <string name="speed_slow">0.5x (Lambat)</string>
     <string name="speed_normal">1x (Normal)</string>
     <string name="speed_fast">2x (Cepat)</string>
+    <string name="playback_speed_custom">Kecepatan kustom</string>
+    <string name="playback_speed_hint">Masukkan kecepatan 0,25 sampai 5</string>
+    <string name="playback_speed_invalid">Masukkan angka 0,25 sampai 5</string>
+    <string name="picture_in_picture">Gambar dalam Gambar</string>
+    <string name="media_playback_channel">Pemutaran media</string>
+    <string name="lock_player">Kunci pemutar</string>
+    <string name="unlock_player">Buka kunci pemutar</string>
+    <string name="player_locked">Pemutar terkunci</string>
+    <string name="player_locked_hint">Kontrol terkunci. Ketuk tombol buka kunci untuk menggunakannya lagi.</string>
+    <string name="player_options">Opsi pemutar</string>
+    <string name="quality">Kualitas</string>
+    <string name="quality_auto">Otomatis</string>
+    <string name="quality_unavailable">Daftar kualitas tidak tersedia untuk stream ini</string>
+    <string name="audio_track">Trek audio</string>
+    <string name="audio_track_default">Bawaan sistem</string>
+    <string name="mute">Bisukan</string>
+    <string name="unmute">Bunyikan</string>
+
+    <string name="jump_to_time">Lompat ke waktu</string>
+    <string name="jump_to_time_hint">mm:ss atau hh:mm:ss</string>
+    <string name="jump_to_time_invalid">Masukkan waktu dalam durasi video</string>
+    <string name="previous_episode">Episode sebelumnya</string>
+    <string name="next_episode_button_label">Episode berikutnya</string>
+    <string name="aspect_ratio">Rasio aspek</string>
+    <string name="aspect_original">Asli</string>
+    <string name="aspect_stretch">Regang</string>
+    <string name="auto_hide_delay">Sembunyikan kontrol otomatis</string>
+    <string name="auto_hide_seconds">%d detik</string>
+    <string name="double_tap_interval">Langkah lompat ketuk ganda</string>
+    <string name="double_tap_seconds">%d detik</string>
+    <string name="seek_preview">Lompat ke %s</string>
+
+    <string name="up_next">Berikutnya</string>
+    <string name="up_next_empty">Tidak ada episode lagi di musim ini</string>
+    <string name="video_info">Info video</string>
+    <string name="video_info_resolution">Resolusi</string>
+    <string name="video_info_codec">Codec</string>
+    <string name="video_info_bitrate">Bitrate</string>
+    <string name="video_info_frame_rate">Frame rate</string>
+    <string name="video_info_audio">Audio</string>
+    <string name="video_info_duration">Durasi</string>
+    <string name="video_info_unavailable">Info video tidak tersedia untuk stream ini</string>
+    <string name="player_settings">Pengaturan player</string>
+    <string name="player_settings_desc">Default pemutaran, tampilan, dan perilaku player. Default yang aman sudah aktif.</string>
+    <string name="background_play">Putar di latar</string>
+    <string name="background_play_desc">Audio tetap berjalan saat aplikasi diminimalkan atau layar mati</string>
+    <string name="show_pip_button">Tombol Picture-in-Picture</string>
+    <string name="show_pip_button_desc">Tampilkan tombol Picture-in-Picture manual di player</string>
+    <string name="match_refresh_rate">Sesuaikan refresh rate</string>
+    <string name="match_refresh_rate_desc">Di fullscreen, sesuaikan refresh rate layar dengan frame rate video bila perangkat mendukung</string>
 </resources>
